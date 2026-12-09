@@ -1,5 +1,8 @@
 package com.productmarket.server;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.productmarket.auth.AdminAuth;
 import com.productmarket.service.PostgresDatabaseService;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -23,7 +26,7 @@ public class DirectApiServer {
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
         exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
         exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "*");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
 
         if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(204, -1);
@@ -37,33 +40,50 @@ public class DirectApiServer {
         }
     }
 
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+
+    private static void registerProtected(HttpServer server, String path, HttpHandler handler) {
+        server.createContext(path, exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 204, "");
+                return;
+            }
+            String user = AdminAuth.verifyAuthorizationHeader(exchange.getRequestHeaders().getFirst("Authorization"));
+            if (user == null) {
+                sendJsonResponse(exchange, 401, "{\"error\":\"Unauthorized\"}");
+                return;
+            }
+            handler.handle(exchange);
+        });
+    }
+
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         PostgresDatabaseService.initSchema();
 
         // 1. Live Metrics Endpoint (from PostgreSQL dashboard_metrics)
-        server.createContext("/api/dashboard/metrics", exchange -> {
+        registerProtected(server, "/api/dashboard/metrics", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getMetricsJson());
         });
 
         // 2. Sales Performance Endpoint (from PostgreSQL sales_performance)
-        server.createContext("/api/dashboard/sales-performance", exchange -> {
+        registerProtected(server, "/api/dashboard/sales-performance", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getSalesPerformanceJson());
         });
 
         // 3. Top Products Endpoint (from PostgreSQL products)
-        server.createContext("/api/dashboard/top-products", exchange -> {
+        registerProtected(server, "/api/dashboard/top-products", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getTopProductsJson());
         });
 
         // 4. Category Performance (from PostgreSQL categories)
-        server.createContext("/api/dashboard/category-performance", exchange -> {
+        registerProtected(server, "/api/dashboard/category-performance", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getCategoriesJson());
         });
 
         // 4b. Live Categories Endpoint (GET all, POST new, DELETE by id/name)
-        server.createContext("/api/categories", exchange -> {
+        registerProtected(server, "/api/categories", exchange -> {
             String method = exchange.getRequestMethod();
             String path = exchange.getRequestURI().getPath();
             String rawQuery = exchange.getRequestURI().getRawQuery();
@@ -158,32 +178,32 @@ public class DirectApiServer {
         });
 
         // 5. Newly Listed (from PostgreSQL products)
-        server.createContext("/api/dashboard/newly-listed", exchange -> {
+        registerProtected(server, "/api/dashboard/newly-listed", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getNewlyListedJson());
         });
 
         // 6. Recent Products (from PostgreSQL products)
-        server.createContext("/api/dashboard/recent-products", exchange -> {
+        registerProtected(server, "/api/dashboard/recent-products", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getProductsJson());
         });
 
         // 7. Market Movement (from PostgreSQL products)
-        server.createContext("/api/dashboard/market-movement", exchange -> {
+        registerProtected(server, "/api/dashboard/market-movement", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getMarketMovementJson());
         });
 
         // 8. Low Stock (from PostgreSQL low_stock_alerts)
-        server.createContext("/api/dashboard/low-stock", exchange -> {
+        registerProtected(server, "/api/dashboard/low-stock", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getLowStockJson());
         });
 
         // 9. Market Highlights (from PostgreSQL market_highlights)
-        server.createContext("/api/dashboard/market-highlights", exchange -> {
+        registerProtected(server, "/api/dashboard/market-highlights", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getMarketHighlightsJson());
         });
 
         // 10. Live Products Endpoint (GET all, POST new, DELETE by id)
-        server.createContext("/api/products", exchange -> {
+        registerProtected(server, "/api/products", exchange -> {
             String method = exchange.getRequestMethod();
             String path = exchange.getRequestURI().getPath();
             String query = exchange.getRequestURI().getQuery();
@@ -373,7 +393,7 @@ public class DirectApiServer {
         });
 
         // 10b. Product Sales & Stock History Endpoint
-        server.createContext("/api/products/history", exchange -> {
+        registerProtected(server, "/api/products/history", exchange -> {
             String method = exchange.getRequestMethod();
             if ("OPTIONS".equalsIgnoreCase(method)) {
                 sendJsonResponse(exchange, 204, "");
@@ -400,7 +420,7 @@ public class DirectApiServer {
         });
 
         // 11. Live Orders Endpoint (from PostgreSQL orders table)
-        server.createContext("/api/orders", exchange -> {
+        registerProtected(server, "/api/orders", exchange -> {
             String method = exchange.getRequestMethod();
             String path = exchange.getRequestURI().getPath();
             if ("OPTIONS".equalsIgnoreCase(method)) {
@@ -613,7 +633,7 @@ public class DirectApiServer {
         });
 
         // 12. Live Transactions Endpoint (from PostgreSQL transactions table)
-        server.createContext("/api/sales/transactions", exchange -> {
+        registerProtected(server, "/api/sales/transactions", exchange -> {
             String method = exchange.getRequestMethod();
             if ("OPTIONS".equalsIgnoreCase(method)) {
                 sendJsonResponse(exchange, 204, "");
@@ -667,12 +687,12 @@ public class DirectApiServer {
         });
 
         // 13. Database Tables Metadata Explorer
-        server.createContext("/api/tables", exchange -> {
+        registerProtected(server, "/api/tables", exchange -> {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getTablesJson());
         });
 
         // 14. Product Sales & Stock Report Endpoint (/api/reports/products)
-        server.createContext("/api/reports/products", exchange -> {
+        registerProtected(server, "/api/reports/products", exchange -> {
             String rawQuery = exchange.getRequestURI().getRawQuery();
             String fromDate = null;
             String toDate = null;
@@ -694,7 +714,7 @@ public class DirectApiServer {
         });
 
         // 15. Stock Additions / Inward Replenishment Records Endpoint (/api/reports/stock-additions & /api/products/stock-additions)
-        server.createContext("/api/reports/stock-additions", exchange -> {
+        registerProtected(server, "/api/reports/stock-additions", exchange -> {
             String rawQuery = exchange.getRequestURI().getRawQuery();
             String fromDate = null;
             String toDate = null;
@@ -718,7 +738,7 @@ public class DirectApiServer {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getStockAdditionsJson(fromDate, toDate, productId));
         });
 
-        server.createContext("/api/products/stock-additions", exchange -> {
+        registerProtected(server, "/api/products/stock-additions", exchange -> {
             String rawQuery = exchange.getRequestURI().getRawQuery();
             String fromDate = null;
             String toDate = null;
@@ -742,7 +762,53 @@ public class DirectApiServer {
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getStockAdditionsJson(fromDate, toDate, productId));
         });
 
-        // 16. Health Check Endpoint (for cloud hosting platforms like Render)
+        // 16. Admin Authentication Endpoints
+        server.createContext("/api/auth/login", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 204, "");
+                return;
+            }
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String body;
+            try (InputStream is = exchange.getRequestBody()) {
+                body = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            String username = "";
+            String password = "";
+            try {
+                JsonNode node = JSON_MAPPER.readTree(body);
+                if (node != null) {
+                    if (node.has("username")) username = node.get("username").asText("");
+                    if (node.has("password")) password = node.get("password").asText("");
+                }
+            } catch (Exception ignored) {}
+
+            String token = AdminAuth.authenticate(username, password);
+            if (token == null) {
+                sendJsonResponse(exchange, 401, "{\"error\":\"Invalid admin username or password\"}");
+                return;
+            }
+            String safeUser = username.trim().replace("\"", "\\\"");
+            sendJsonResponse(exchange, 200, "{\"token\":\"" + token + "\",\"username\":\"" + safeUser + "\"}");
+        });
+
+        server.createContext("/api/auth/verify", exchange -> {
+            if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 204, "");
+                return;
+            }
+            String user = AdminAuth.verifyAuthorizationHeader(exchange.getRequestHeaders().getFirst("Authorization"));
+            if (user == null) {
+                sendJsonResponse(exchange, 401, "{\"valid\":false}");
+                return;
+            }
+            sendJsonResponse(exchange, 200, "{\"valid\":true,\"username\":\"" + user.replace("\"", "\\\"") + "\"}");
+        });
+
+        // 17. Health Check Endpoint (for cloud hosting platforms like Render / Railway)
         server.createContext("/health", exchange -> {
             sendJsonResponse(exchange, 200, "{\"status\":\"ok\"}");
         });
