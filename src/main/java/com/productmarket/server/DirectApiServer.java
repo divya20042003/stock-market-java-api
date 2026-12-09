@@ -38,7 +38,7 @@ public class DirectApiServer {
     }
 
     public static void main(String[] args) throws IOException {
-        int port = 8080;
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         PostgresDatabaseService.initSchema();
 
@@ -740,6 +740,11 @@ public class DirectApiServer {
                 }
             }
             sendJsonResponse(exchange, 200, PostgresDatabaseService.getStockAdditionsJson(fromDate, toDate, productId));
+        });
+
+        // 16. Health Check Endpoint (for cloud hosting platforms like Render)
+        server.createContext("/health", exchange -> {
+            sendJsonResponse(exchange, 200, "{\"status\":\"ok\"}");
         });
 
         server.setExecutor(null);

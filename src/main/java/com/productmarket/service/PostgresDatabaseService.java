@@ -1,5 +1,6 @@
 package com.productmarket.service;
 
+import java.net.URI;
 import java.sql.*;
 import java.util.*;
 
@@ -7,9 +8,57 @@ import java.util.*;
  * Direct PostgreSQL Database Service querying product_market_db.
  */
 public class PostgresDatabaseService {
-    private static final String URL = "jdbc:postgresql://localhost:5432/product_market_db";
-    private static final String USER = "postgres";
-    private static final String PASS = "postgres";
+    private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/product_market_db";
+    private static final String DEFAULT_USER = "postgres";
+    private static final String DEFAULT_PASS = "postgres";
+
+    private static final String URL;
+    private static final String USER;
+    private static final String PASS;
+
+    static {
+        String envUrl = System.getenv("DB_URL");
+        String envDatabaseUrl = System.getenv("DATABASE_URL");
+        String envUser = System.getenv("DB_USER");
+        String envPass = System.getenv("DB_PASS");
+
+        String resolvedUrl = DEFAULT_URL;
+        String resolvedUser = (envUser != null && !envUser.isBlank()) ? envUser : DEFAULT_USER;
+        String resolvedPass = (envPass != null && !envPass.isBlank()) ? envPass : DEFAULT_PASS;
+
+        if (envUrl != null && !envUrl.isBlank()) {
+            resolvedUrl = envUrl.trim();
+        } else if (envDatabaseUrl != null && !envDatabaseUrl.isBlank()) {
+            String raw = envDatabaseUrl.trim();
+            if (raw.startsWith("jdbc:")) {
+                resolvedUrl = raw;
+            } else if (raw.startsWith("postgres://") || raw.startsWith("postgresql://")) {
+                try {
+                    URI uri = new URI(raw);
+                    String userInfo = uri.getUserInfo();
+                    if (userInfo != null && !userInfo.isEmpty()) {
+                        String[] parts = userInfo.split(":", 2);
+                        if ((envUser == null || envUser.isBlank()) && parts.length > 0 && !parts[0].isEmpty()) {
+                            resolvedUser = parts[0];
+                        }
+                        if ((envPass == null || envPass.isBlank()) && parts.length > 1) {
+                            resolvedPass = parts[1];
+                        }
+                    }
+                    int port = uri.getPort() > 0 ? uri.getPort() : 5432;
+                    String path = uri.getPath() != null ? uri.getPath() : "/product_market_db";
+                    String query = uri.getQuery() != null ? "?" + uri.getQuery() : "";
+                    resolvedUrl = "jdbc:postgresql://" + uri.getHost() + ":" + port + path + query;
+                } catch (Exception e) {
+                    System.err.println("Failed to parse DATABASE_URL, falling back to default: " + e.getMessage());
+                }
+            }
+        }
+
+        URL = resolvedUrl;
+        USER = resolvedUser;
+        PASS = resolvedPass;
+    }
 
     public static Connection getConnection() throws SQLException {
         try {

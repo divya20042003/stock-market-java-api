@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict KbZA4ojiQ7MS8MNoqVMD4KnhOTrrVGWVNHMS8zuwL1TEu57BM8wTtpe8nOIbgWc
+\restrict 8BvyBCmUjPmDPAi65xNVHI6ldhk2hf8OIK3tf27SDxbmnNowdxkfsmPaci8tSFB
 
 -- Dumped from database version 16.13
 -- Dumped by pg_dump version 16.13
@@ -85,7 +85,7 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
--- Name: categories; Type: TABLE; Schema: public; Owner: postgres
+-- Name: categories; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.categories (
@@ -98,10 +98,8 @@ CREATE TABLE public.categories (
 );
 
 
-ALTER TABLE public.categories OWNER TO postgres;
-
 --
--- Name: categories_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: categories_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.categories_id_seq
@@ -113,17 +111,15 @@ CREATE SEQUENCE public.categories_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.categories_id_seq OWNER TO postgres;
-
 --
--- Name: categories_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: categories_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.categories_id_seq OWNED BY public.categories.id;
 
 
 --
--- Name: dashboard_metrics; Type: TABLE; Schema: public; Owner: postgres
+-- Name: dashboard_metrics; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.dashboard_metrics (
@@ -148,10 +144,8 @@ CREATE TABLE public.dashboard_metrics (
 );
 
 
-ALTER TABLE public.dashboard_metrics OWNER TO postgres;
-
 --
--- Name: dashboard_metrics_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: dashboard_metrics_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.dashboard_metrics_id_seq
@@ -163,17 +157,15 @@ CREATE SEQUENCE public.dashboard_metrics_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.dashboard_metrics_id_seq OWNER TO postgres;
-
 --
--- Name: dashboard_metrics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: dashboard_metrics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.dashboard_metrics_id_seq OWNED BY public.dashboard_metrics.id;
 
 
 --
--- Name: low_stock_alerts; Type: TABLE; Schema: public; Owner: postgres
+-- Name: low_stock_alerts; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.low_stock_alerts (
@@ -186,10 +178,8 @@ CREATE TABLE public.low_stock_alerts (
 );
 
 
-ALTER TABLE public.low_stock_alerts OWNER TO postgres;
-
 --
--- Name: low_stock_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: low_stock_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.low_stock_alerts_id_seq
@@ -201,17 +191,15 @@ CREATE SEQUENCE public.low_stock_alerts_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.low_stock_alerts_id_seq OWNER TO postgres;
-
 --
--- Name: low_stock_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: low_stock_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.low_stock_alerts_id_seq OWNED BY public.low_stock_alerts.id;
 
 
 --
--- Name: market_highlights; Type: TABLE; Schema: public; Owner: postgres
+-- Name: market_highlights; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.market_highlights (
@@ -225,10 +213,8 @@ CREATE TABLE public.market_highlights (
 );
 
 
-ALTER TABLE public.market_highlights OWNER TO postgres;
-
 --
--- Name: market_highlights_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: market_highlights_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.market_highlights_id_seq
@@ -240,17 +226,15 @@ CREATE SEQUENCE public.market_highlights_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.market_highlights_id_seq OWNER TO postgres;
-
 --
--- Name: market_highlights_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: market_highlights_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.market_highlights_id_seq OWNED BY public.market_highlights.id;
 
 
 --
--- Name: order_payments; Type: TABLE; Schema: public; Owner: postgres
+-- Name: order_payments; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.order_payments (
@@ -265,10 +249,8 @@ CREATE TABLE public.order_payments (
 );
 
 
-ALTER TABLE public.order_payments OWNER TO postgres;
-
 --
--- Name: order_payments_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: order_payments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.order_payments_id_seq
@@ -280,17 +262,15 @@ CREATE SEQUENCE public.order_payments_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.order_payments_id_seq OWNER TO postgres;
-
 --
--- Name: order_payments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: order_payments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.order_payments_id_seq OWNED BY public.order_payments.id;
 
 
 --
--- Name: orders; Type: TABLE; Schema: public; Owner: postgres
+-- Name: orders; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.orders (
@@ -313,10 +293,8 @@ CREATE TABLE public.orders (
 );
 
 
-ALTER TABLE public.orders OWNER TO postgres;
-
 --
--- Name: product_sales_history; Type: TABLE; Schema: public; Owner: postgres
+-- Name: product_sales_history; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.product_sales_history (
@@ -334,10 +312,8 @@ CREATE TABLE public.product_sales_history (
 );
 
 
-ALTER TABLE public.product_sales_history OWNER TO postgres;
-
 --
--- Name: product_sales_history_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: product_sales_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.product_sales_history_id_seq
@@ -349,17 +325,15 @@ CREATE SEQUENCE public.product_sales_history_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.product_sales_history_id_seq OWNER TO postgres;
-
 --
--- Name: product_sales_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: product_sales_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.product_sales_history_id_seq OWNED BY public.product_sales_history.id;
 
 
 --
--- Name: product_sizes; Type: TABLE; Schema: public; Owner: postgres
+-- Name: product_sizes; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.product_sizes (
@@ -372,10 +346,8 @@ CREATE TABLE public.product_sizes (
 );
 
 
-ALTER TABLE public.product_sizes OWNER TO postgres;
-
 --
--- Name: product_sizes_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: product_sizes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.product_sizes_id_seq
@@ -387,17 +359,15 @@ CREATE SEQUENCE public.product_sizes_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.product_sizes_id_seq OWNER TO postgres;
-
 --
--- Name: product_sizes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: product_sizes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.product_sizes_id_seq OWNED BY public.product_sizes.id;
 
 
 --
--- Name: product_stock_additions; Type: TABLE; Schema: public; Owner: postgres
+-- Name: product_stock_additions; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.product_stock_additions (
@@ -416,10 +386,8 @@ CREATE TABLE public.product_stock_additions (
 );
 
 
-ALTER TABLE public.product_stock_additions OWNER TO postgres;
-
 --
--- Name: product_stock_additions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: product_stock_additions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.product_stock_additions_id_seq
@@ -431,17 +399,15 @@ CREATE SEQUENCE public.product_stock_additions_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.product_stock_additions_id_seq OWNER TO postgres;
-
 --
--- Name: product_stock_additions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: product_stock_additions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.product_stock_additions_id_seq OWNED BY public.product_stock_additions.id;
 
 
 --
--- Name: products; Type: TABLE; Schema: public; Owner: postgres
+-- Name: products; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.products (
@@ -469,10 +435,8 @@ CREATE TABLE public.products (
 );
 
 
-ALTER TABLE public.products OWNER TO postgres;
-
 --
--- Name: sales_performance; Type: TABLE; Schema: public; Owner: postgres
+-- Name: sales_performance; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.sales_performance (
@@ -485,10 +449,8 @@ CREATE TABLE public.sales_performance (
 );
 
 
-ALTER TABLE public.sales_performance OWNER TO postgres;
-
 --
--- Name: sales_performance_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: sales_performance_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.sales_performance_id_seq
@@ -500,17 +462,15 @@ CREATE SEQUENCE public.sales_performance_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.sales_performance_id_seq OWNER TO postgres;
-
 --
--- Name: sales_performance_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: sales_performance_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.sales_performance_id_seq OWNED BY public.sales_performance.id;
 
 
 --
--- Name: system_settings; Type: TABLE; Schema: public; Owner: postgres
+-- Name: system_settings; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.system_settings (
@@ -521,10 +481,8 @@ CREATE TABLE public.system_settings (
 );
 
 
-ALTER TABLE public.system_settings OWNER TO postgres;
-
 --
--- Name: system_settings_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: system_settings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.system_settings_id_seq
@@ -536,17 +494,15 @@ CREATE SEQUENCE public.system_settings_id_seq
     CACHE 1;
 
 
-ALTER SEQUENCE public.system_settings_id_seq OWNER TO postgres;
-
 --
--- Name: system_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: system_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
 ALTER SEQUENCE public.system_settings_id_seq OWNED BY public.system_settings.id;
 
 
 --
--- Name: transactions; Type: TABLE; Schema: public; Owner: postgres
+-- Name: transactions; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.transactions (
@@ -561,87 +517,85 @@ CREATE TABLE public.transactions (
 );
 
 
-ALTER TABLE public.transactions OWNER TO postgres;
-
 --
--- Name: categories id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: categories id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.categories ALTER COLUMN id SET DEFAULT nextval('public.categories_id_seq'::regclass);
 
 
 --
--- Name: dashboard_metrics id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: dashboard_metrics id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.dashboard_metrics ALTER COLUMN id SET DEFAULT nextval('public.dashboard_metrics_id_seq'::regclass);
 
 
 --
--- Name: low_stock_alerts id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: low_stock_alerts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.low_stock_alerts ALTER COLUMN id SET DEFAULT nextval('public.low_stock_alerts_id_seq'::regclass);
 
 
 --
--- Name: market_highlights id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: market_highlights id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.market_highlights ALTER COLUMN id SET DEFAULT nextval('public.market_highlights_id_seq'::regclass);
 
 
 --
--- Name: order_payments id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: order_payments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.order_payments ALTER COLUMN id SET DEFAULT nextval('public.order_payments_id_seq'::regclass);
 
 
 --
--- Name: product_sales_history id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: product_sales_history id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_sales_history ALTER COLUMN id SET DEFAULT nextval('public.product_sales_history_id_seq'::regclass);
 
 
 --
--- Name: product_sizes id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: product_sizes id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_sizes ALTER COLUMN id SET DEFAULT nextval('public.product_sizes_id_seq'::regclass);
 
 
 --
--- Name: product_stock_additions id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: product_stock_additions id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_stock_additions ALTER COLUMN id SET DEFAULT nextval('public.product_stock_additions_id_seq'::regclass);
 
 
 --
--- Name: sales_performance id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: sales_performance id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.sales_performance ALTER COLUMN id SET DEFAULT nextval('public.sales_performance_id_seq'::regclass);
 
 
 --
--- Name: system_settings id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: system_settings id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.system_settings ALTER COLUMN id SET DEFAULT nextval('public.system_settings_id_seq'::regclass);
 
 
 --
--- Data for Name: categories; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: categories; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.categories (id, name, share_percentage, revenue_display, trend_rate, color_hex) VALUES (22, 'BRA', 100, '₹ 0.50L', 5.00, '#3B82F6');
 
 
 --
--- Data for Name: dashboard_metrics; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: dashboard_metrics; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.dashboard_metrics (id, metric_date, total_products, total_products_growth, new_products_today, total_inventory, total_inventory_growth, new_inventory_units, today_sales, today_sales_growth, yesterday_sales, today_orders, today_orders_growth, yesterday_orders, today_profit, today_profit_growth, yesterday_profit, recorded_at) VALUES (1, '2026-09-19', 2, 12.00, 27, 95, 8.50, 4122, 926989.60, 16.80, 415230.00, 1288, 14.30, 1091, 222622.82, 18.70, 104620.00, '2026-09-19 14:28:53.006748');
@@ -650,7 +604,7 @@ INSERT INTO public.dashboard_metrics (id, metric_date, total_products, total_pro
 
 
 --
--- Data for Name: low_stock_alerts; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: low_stock_alerts; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.low_stock_alerts (id, product_name, remaining_units, threshold, icon, alert_level) VALUES (1, 'Wireless Earbuds', 8, 20, 'earbuds', 'CRITICAL');
@@ -668,7 +622,7 @@ INSERT INTO public.low_stock_alerts (id, product_name, remaining_units, threshol
 
 
 --
--- Data for Name: market_highlights; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: market_highlights; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.market_highlights (id, section_type, product_name, change_value, badge_label, is_positive, icon) VALUES (1, 'TRENDING', 'Smart Watch X1', '+24.5%', NULL, true, 'watch');
@@ -701,7 +655,7 @@ INSERT INTO public.market_highlights (id, section_type, product_name, change_val
 
 
 --
--- Data for Name: order_payments; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: order_payments; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.order_payments (id, order_id, customer_name, payment_date, amount, payment_method, note, created_at) VALUES (4, 'ORD-2312', 'Karthik', '2026-09-19', 100.00, 'Cash', 'Advance payment at order creation', '2026-09-19 23:01:40.287922');
@@ -726,7 +680,7 @@ INSERT INTO public.order_payments (id, order_id, customer_name, payment_date, am
 
 
 --
--- Data for Name: orders; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: orders; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.orders (id, customer_name, items_summary, total_amount, delivery_address, fulfillment_status, order_timestamp, created_at, paid_amount, balance_amount, payment_status, product_id, order_date, billing_type, payment_method, payment_note) VALUES ('ORD-5757', 'SURYA TEXTILES', 'Sponge Bra (30: 6, 32: 6, 34: 6, 36: 6, 38: 5, 40: 6 - Total: 35 pcs) [Rate: ₹720.00 + 5.0% GST]', 26460.00, 'CHARAVA', 'Delivered', 'Today, 10:23 AM', '2026-11-05 10:23:55.740836', 26460.00, 0.00, 'Paid', 'p_1793724411893', '2026-11-05', 'With Bill - 142', 'Bank Transfer', '');
@@ -744,7 +698,7 @@ INSERT INTO public.orders (id, customer_name, items_summary, total_amount, deliv
 
 
 --
--- Data for Name: product_sales_history; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: product_sales_history; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.product_sales_history (id, product_id, sale_date, size_name, quantity, unit_price, total_amount, stock_before, stock_after, created_at, order_id) VALUES (85, 'p_1790237962747', '2026-10-16', '32', 15, 360.00, 5400.00, 236, 201, '2026-10-16 21:28:11.81', NULL);
@@ -805,7 +759,7 @@ INSERT INTO public.product_sales_history (id, product_id, sale_date, size_name, 
 
 
 --
--- Data for Name: product_sizes; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: product_sizes; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.product_sizes (id, product_id, size_name, stock, sold, created_at) VALUES (89, 'p_1790237962747', '32', 34, 170, '2026-09-24 13:50:56.554769');
@@ -822,7 +776,7 @@ INSERT INTO public.product_sizes (id, product_id, size_name, stock, sold, create
 
 
 --
--- Data for Name: product_stock_additions; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: product_stock_additions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.product_stock_additions (id, product_id, product_name, addition_date, quantity, size_breakdown, stock_before, stock_after, cost_price, supplier, note, created_at) VALUES (8, 'p_1790237962747', 'HOT-LOOK BRA', '2026-09-23', 672, 'All Sizes (Initial Catalog)', 0, 672, 0.00, 'Initial Stock Setup', 'Opening Inventory', '2026-09-23 21:31:32.691629');
@@ -831,7 +785,7 @@ INSERT INTO public.product_stock_additions (id, product_id, product_name, additi
 
 
 --
--- Data for Name: products; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: products; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.products (id, name, category, price, stock, today_sold, revenue, status, trend_rate, change_7d, change_30d, is_newly_listed, is_trending, is_declining, icon, created_at, updated_at, initial_stock, profit_margin, cost_price, est_profit_amount) VALUES ('p_1790237962747', 'HOT-LOOK BRA', 'BRA', 300.00, 95, 0, 227712.00, 'Growing', 10.00, 5.00, 12.00, true, false, false, 'box', '2026-09-24 13:49:22.781549', '2026-11-03 22:27:41.680339', 672, 20.00, 240.00, 60.00);
@@ -839,7 +793,7 @@ INSERT INTO public.products (id, name, category, price, stock, today_sold, reven
 
 
 --
--- Data for Name: sales_performance; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: sales_performance; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.sales_performance (id, period_type, point_label, sales_volume, orders_volume, sort_order) VALUES (1, 'Today', 'Mon', 4.20, 210, 1);
@@ -866,7 +820,7 @@ INSERT INTO public.sales_performance (id, period_type, point_label, sales_volume
 
 
 --
--- Data for Name: system_settings; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: system_settings; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.system_settings (id, setting_key, setting_value, description) VALUES (1, 'BASE_CURRENCY', 'INR', 'Base operational currency');
@@ -878,7 +832,7 @@ INSERT INTO public.system_settings (id, setting_key, setting_value, description)
 
 
 --
--- Data for Name: transactions; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: transactions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 INSERT INTO public.transactions (id, customer_name, purchased_items, amount, payment_method, payment_status, timestamp_text, created_at) VALUES ('txn_1791300511328', 'ABI GARMENTS', 'HOT-LOOK BRA (32: 24, 34: 26, 36: 26, 38: 12, 40: 12 - Total: 100 pcs) [Rate: ₹360.00 + 5.0% GST]', 7500.00, 'Cash', 'Partial', 'Just Now', '2026-10-06 20:58:31.256986');
@@ -896,77 +850,77 @@ INSERT INTO public.transactions (id, customer_name, purchased_items, amount, pay
 
 
 --
--- Name: categories_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: categories_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.categories_id_seq', 22, true);
 
 
 --
--- Name: dashboard_metrics_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: dashboard_metrics_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.dashboard_metrics_id_seq', 3, true);
 
 
 --
--- Name: low_stock_alerts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: low_stock_alerts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.low_stock_alerts_id_seq', 12, true);
 
 
 --
--- Name: market_highlights_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: market_highlights_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.market_highlights_id_seq', 27, true);
 
 
 --
--- Name: order_payments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: order_payments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.order_payments_id_seq', 40, true);
 
 
 --
--- Name: product_sales_history_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: product_sales_history_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.product_sales_history_id_seq', 108, true);
 
 
 --
--- Name: product_sizes_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: product_sizes_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.product_sizes_id_seq', 102, true);
 
 
 --
--- Name: product_stock_additions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: product_stock_additions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.product_stock_additions_id_seq', 11, true);
 
 
 --
--- Name: sales_performance_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: sales_performance_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.sales_performance_id_seq', 21, true);
 
 
 --
--- Name: system_settings_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: system_settings_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.system_settings_id_seq', 8, true);
 
 
 --
--- Name: categories categories_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: categories categories_name_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.categories
@@ -974,7 +928,7 @@ ALTER TABLE ONLY public.categories
 
 
 --
--- Name: categories categories_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: categories categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.categories
@@ -982,7 +936,7 @@ ALTER TABLE ONLY public.categories
 
 
 --
--- Name: dashboard_metrics dashboard_metrics_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: dashboard_metrics dashboard_metrics_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.dashboard_metrics
@@ -990,7 +944,7 @@ ALTER TABLE ONLY public.dashboard_metrics
 
 
 --
--- Name: low_stock_alerts low_stock_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: low_stock_alerts low_stock_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.low_stock_alerts
@@ -998,7 +952,7 @@ ALTER TABLE ONLY public.low_stock_alerts
 
 
 --
--- Name: market_highlights market_highlights_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: market_highlights market_highlights_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.market_highlights
@@ -1006,7 +960,7 @@ ALTER TABLE ONLY public.market_highlights
 
 
 --
--- Name: order_payments order_payments_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: order_payments order_payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.order_payments
@@ -1014,7 +968,7 @@ ALTER TABLE ONLY public.order_payments
 
 
 --
--- Name: orders orders_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: orders orders_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.orders
@@ -1022,7 +976,7 @@ ALTER TABLE ONLY public.orders
 
 
 --
--- Name: product_sales_history product_sales_history_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: product_sales_history product_sales_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_sales_history
@@ -1030,7 +984,7 @@ ALTER TABLE ONLY public.product_sales_history
 
 
 --
--- Name: product_sizes product_sizes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: product_sizes product_sizes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_sizes
@@ -1038,7 +992,7 @@ ALTER TABLE ONLY public.product_sizes
 
 
 --
--- Name: product_sizes product_sizes_product_id_size_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: product_sizes product_sizes_product_id_size_name_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_sizes
@@ -1046,7 +1000,7 @@ ALTER TABLE ONLY public.product_sizes
 
 
 --
--- Name: product_stock_additions product_stock_additions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: product_stock_additions product_stock_additions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_stock_additions
@@ -1054,7 +1008,7 @@ ALTER TABLE ONLY public.product_stock_additions
 
 
 --
--- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: products products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.products
@@ -1062,7 +1016,7 @@ ALTER TABLE ONLY public.products
 
 
 --
--- Name: sales_performance sales_performance_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: sales_performance sales_performance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.sales_performance
@@ -1070,7 +1024,7 @@ ALTER TABLE ONLY public.sales_performance
 
 
 --
--- Name: system_settings system_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: system_settings system_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.system_settings
@@ -1078,7 +1032,7 @@ ALTER TABLE ONLY public.system_settings
 
 
 --
--- Name: system_settings system_settings_setting_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: system_settings system_settings_setting_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.system_settings
@@ -1086,7 +1040,7 @@ ALTER TABLE ONLY public.system_settings
 
 
 --
--- Name: transactions transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: transactions transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.transactions
@@ -1094,77 +1048,77 @@ ALTER TABLE ONLY public.transactions
 
 
 --
--- Name: idx_order_payments_date; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_order_payments_date; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_order_payments_date ON public.order_payments USING btree (payment_date);
 
 
 --
--- Name: idx_order_payments_oid; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_order_payments_oid; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_order_payments_oid ON public.order_payments USING btree (order_id);
 
 
 --
--- Name: idx_product_sizes_pid; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_product_sizes_pid; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_product_sizes_pid ON public.product_sizes USING btree (product_id);
 
 
 --
--- Name: idx_products_category; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_products_category; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_products_category ON public.products USING btree (category);
 
 
 --
--- Name: idx_products_status; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_products_status; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_products_status ON public.products USING btree (status);
 
 
 --
--- Name: idx_psa_date; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_psa_date; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_psa_date ON public.product_stock_additions USING btree (addition_date);
 
 
 --
--- Name: idx_psa_prod_date; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_psa_prod_date; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_psa_prod_date ON public.product_stock_additions USING btree (product_id, addition_date);
 
 
 --
--- Name: idx_psh_order_id; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_psh_order_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_psh_order_id ON public.product_sales_history USING btree (order_id);
 
 
 --
--- Name: idx_psh_prod_date; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_psh_prod_date; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_psh_prod_date ON public.product_sales_history USING btree (product_id, sale_date);
 
 
 --
--- Name: idx_sales_period; Type: INDEX; Schema: public; Owner: postgres
+-- Name: idx_sales_period; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_sales_period ON public.sales_performance USING btree (period_type);
 
 
 --
--- Name: product_sales_history product_sales_history_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+-- Name: product_sales_history product_sales_history_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_sales_history
@@ -1172,7 +1126,7 @@ ALTER TABLE ONLY public.product_sales_history
 
 
 --
--- Name: product_sizes product_sizes_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+-- Name: product_sizes product_sizes_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_sizes
@@ -1180,7 +1134,7 @@ ALTER TABLE ONLY public.product_sizes
 
 
 --
--- Name: product_stock_additions product_stock_additions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+-- Name: product_stock_additions product_stock_additions_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.product_stock_additions
@@ -1191,5 +1145,5 @@ ALTER TABLE ONLY public.product_stock_additions
 -- PostgreSQL database dump complete
 --
 
-\unrestrict KbZA4ojiQ7MS8MNoqVMD4KnhOTrrVGWVNHMS8zuwL1TEu57BM8wTtpe8nOIbgWc
+\unrestrict 8BvyBCmUjPmDPAi65xNVHI6ldhk2hf8OIK3tf27SDxbmnNowdxkfsmPaci8tSFB
 
