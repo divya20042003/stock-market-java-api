@@ -10,6 +10,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 /**
  * Direct Standalone HTTP Server running on Java's built-in HttpServer.
@@ -320,7 +322,31 @@ public class DirectApiServer {
                         String category = extractJsonString(body, "category", "Electronics");
                         double price = extractJsonDouble(body, "price", 999.0);
                         int stock = extractJsonInt(body, "stock", 50);
-                        PostgresDatabaseService.addProduct(name, category, price, stock);
+                        String sizeBreakdown = extractJsonString(body, "sizeBreakdown", "");
+                        if (sizeBreakdown.isEmpty()) {
+                            sizeBreakdown = extractJsonString(body, "sizes", "");
+                        }
+                        Map<String, Integer> sizeMap = new LinkedHashMap<>();
+                        if (!sizeBreakdown.isEmpty()) {
+                            String[] parts = sizeBreakdown.split(",");
+                            for (String part : parts) {
+                                String[] kv = part.split(":");
+                                if (kv.length == 2) {
+                                    String s = kv[0].trim();
+                                    try {
+                                        int q = Integer.parseInt(kv[1].trim());
+                                        if (!s.isEmpty() && q >= 0) {
+                                            sizeMap.put(s, q);
+                                        }
+                                    } catch (Exception ignored) {}
+                                }
+                            }
+                        }
+                        if (!sizeMap.isEmpty()) {
+                            PostgresDatabaseService.addProduct(name, category, price, stock, sizeMap);
+                        } else {
+                            PostgresDatabaseService.addProduct(name, category, price, stock);
+                        }
                     }
                 } catch (Exception err) {
                     System.err.println("API error: " + err.getMessage());
@@ -383,17 +409,41 @@ public class DirectApiServer {
             }
             if ("DELETE".equalsIgnoreCase(method)) {
                 String rawQuery = exchange.getRequestURI().getRawQuery();
+                // Check if deleting a payment receipt
+                if (path.contains("/payment") || (rawQuery != null && (rawQuery.contains("paymentId=") || rawQuery.contains("payment_id=")))) {
+                    int paymentId = -1;
+                    boolean restock = false;
+                    if (rawQuery != null) {
+                        for (String param : rawQuery.split("&")) {
+                            if (param.startsWith("id=") || param.startsWith("paymentId=") || param.startsWith("payment_id=")) {
+                                try {
+                                    paymentId = Integer.parseInt(param.substring(param.indexOf("=") + 1));
+                                } catch (Exception ignored) {}
+                            } else if (param.startsWith("restock=")) {
+                                restock = "true".equalsIgnoreCase(param.substring(8));
+                            }
+                        }
+                    }
+                    if (paymentId > 0) {
+                        boolean ok = PostgresDatabaseService.deleteOrderPayment(paymentId, restock);
+                        sendJsonResponse(exchange, 200, "{\"status\": \"" + (ok ? "success" : "not_found") + "\", \"message\": \"Payment installment deleted\"}");
+                        return;
+                    }
+                }
+
                 String orderId = null;
-                if (rawQuery != null && rawQuery.contains("id=")) {
+                boolean restock = false;
+                if (rawQuery != null) {
                     for (String param : rawQuery.split("&")) {
                         if (param.startsWith("id=")) {
                             orderId = param.substring(3);
-                            break;
+                        } else if (param.startsWith("restock=")) {
+                            restock = "true".equalsIgnoreCase(param.substring(8));
                         }
                     }
                 }
                 if (orderId != null && !orderId.trim().isEmpty()) {
-                    boolean ok = PostgresDatabaseService.deleteOrder(orderId);
+                    boolean ok = PostgresDatabaseService.deleteOrder(orderId, restock);
                     sendJsonResponse(exchange, 200, "{\"status\": \"" + (ok ? "success" : "not_found") + "\"}");
                 } else {
                     boolean ok = PostgresDatabaseService.deleteAllOrders();
@@ -404,6 +454,15 @@ public class DirectApiServer {
             if ("POST".equalsIgnoreCase(method)) {
                 try (InputStream is = exchange.getRequestBody()) {
                     String body = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+                    if (path.endsWith("/payment/delete") || path.endsWith("/delete-payment")) {
+                        int paymentId = extractJsonInt(body, "paymentId", -1);
+                        if (paymentId <= 0) paymentId = extractJsonInt(body, "id", -1);
+                        boolean restock = body.contains("\"restock\":true") || body.contains("\"restock\": true");
+                        boolean ok = PostgresDatabaseService.deleteOrderPayment(paymentId, restock);
+                        sendJsonResponse(exchange, 200, "{\"status\": \"" + (ok ? "success" : "not_found") + "\"}");
+                        return;
+                    }
+
                     if (path.endsWith("/update")) {
                         String orderId = extractJsonString(body, "orderId", "");
                         if (orderId.isEmpty()) orderId = extractJsonString(body, "id", "");
@@ -506,7 +565,15 @@ public class DirectApiServer {
                     String paymentNote = extractJsonString(body, "paymentNote", "");
                     if (paymentNote.isEmpty()) paymentNote = extractJsonString(body, "note", "");
 
-                    boolean ok = PostgresDatabaseService.createCustomerOrder(prodId, custName, qty, size, addr, status, paidAmount, billingType, paymentMethod, paymentNote);
+                    double unitPrice = extractJsonDouble(body, "unitPrice", -1.0);
+                    if (unitPrice <= 0) unitPrice = extractJsonDouble(body, "price", -1.0);
+                    double gstRate = extractJsonDouble(body, "gstRate", 0.0);
+                    if (gstRate <= 0) gstRate = extractJsonDouble(body, "gstPercent", 0.0);
+                    double totalAmount = extractJsonDouble(body, "totalAmount", -1.0);
+                    if (totalAmount <= 0) totalAmount = extractJsonDouble(body, "total", -1.0);
+                    if (totalAmount <= 0) totalAmount = extractJsonDouble(body, "subtotal", -1.0);
+
+                    boolean ok = PostgresDatabaseService.createCustomerOrder(prodId, custName, qty, size, addr, status, paidAmount, billingType, paymentMethod, paymentNote, unitPrice, gstRate, totalAmount);
                     if (ok) {
                         sendJsonResponse(exchange, 201, "{\"status\": \"success\", \"message\": \"Order created successfully\"}");
                     } else {
@@ -601,20 +668,7 @@ public class DirectApiServer {
 
         // 13. Database Tables Metadata Explorer
         server.createContext("/api/tables", exchange -> {
-            String json = """
-            [
-                { "name": "products", "rowCount": 12, "description": "Product stock catalog, prices, and velocities", "columns": ["id", "name", "category", "price", "stock", "today_sold", "revenue", "status", "trend_rate"] },
-                { "name": "dashboard_metrics", "rowCount": 1, "description": "Aggregated daily KPI metrics", "columns": ["id", "total_products", "total_inventory", "today_sales", "today_orders", "today_profit"] },
-                { "name": "categories", "rowCount": 6, "description": "Product category market share breakdown", "columns": ["id", "name", "share_percentage", "revenue", "trend_rate", "color"] },
-                { "name": "sales_performance", "rowCount": 7, "description": "Dual-curve sales timeseries points", "columns": ["id", "period", "point_label", "sales_volume", "orders_volume"] },
-                { "name": "orders", "rowCount": 6, "description": "Customer order dispatches and status", "columns": ["id", "customer_name", "items_summary", "total_amount", "fulfillment_status", "delivery_address"] },
-                { "name": "transactions", "rowCount": 5, "description": "Real-time payment logs and gateway transactions", "columns": ["id", "customer_name", "purchased_items", "amount", "payment_method", "payment_status"] },
-                { "name": "market_highlights", "rowCount": 9, "description": "Trending, newly listed, and declining market highlights", "columns": ["id", "section_type", "product_name", "change_value", "badge_label"] },
-                { "name": "low_stock_alerts", "rowCount": 4, "description": "Buffer stock shortages and critical unit alerts", "columns": ["id", "product_name", "remaining_units", "threshold", "alert_level"] },
-                { "name": "system_settings", "rowCount": 6, "description": "Platform rules, thresholds, and admin configurations", "columns": ["id", "setting_key", "setting_value", "description"] }
-            ]
-            """;
-            sendJsonResponse(exchange, 200, json);
+            sendJsonResponse(exchange, 200, PostgresDatabaseService.getTablesJson());
         });
 
         // 14. Product Sales & Stock Report Endpoint (/api/reports/products)

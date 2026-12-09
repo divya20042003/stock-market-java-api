@@ -29,10 +29,66 @@ public class PostgresDatabaseService {
                 (SELECT COUNT(*) FROM products WHERE is_newly_listed = true OR created_at >= CURRENT_DATE - INTERVAL '1 day') AS new_products_today,
                 COALESCE((SELECT SUM(stock) FROM products), 0) AS total_inventory,
                 COALESCE((SELECT SUM(stock) FROM products WHERE is_newly_listed = true OR created_at >= CURRENT_DATE - INTERVAL '1 day'), 0) AS new_inventory_units,
-                COALESCE((SELECT SUM(total_amount) FROM product_sales_history WHERE sale_date = CURRENT_DATE), (SELECT COALESCE(SUM(revenue), 0.0) FROM products)) AS today_sales,
-                COALESCE((SELECT COUNT(DISTINCT id) FROM product_sales_history WHERE sale_date = CURRENT_DATE), (SELECT COUNT(*) FROM orders)) AS today_orders,
+                COALESCE((SELECT SUM(total_amount) FROM product_sales_history WHERE sale_date = CURRENT_DATE), 0.0) AS today_sales,
+                COALESCE((SELECT COUNT(*) FROM orders WHERE order_date = CURRENT_DATE), 0) AS today_orders,
                 COALESCE((SELECT SUM(total_amount) FROM product_sales_history WHERE sale_date = CURRENT_DATE - 1), 0.0) AS yesterday_sales,
-                COALESCE((SELECT COUNT(DISTINCT id) FROM product_sales_history WHERE sale_date = CURRENT_DATE - 1), 0) AS yesterday_orders
+                COALESCE((SELECT COUNT(*) FROM orders WHERE order_date = CURRENT_DATE - 1), 0) AS yesterday_orders,
+                COALESCE((SELECT COUNT(*) FROM orders), 0) AS total_orders,
+                COALESCE((
+                    SELECT SUM(
+                        CASE 
+                            WHEN p.profit_margin IS NOT NULL AND p.profit_margin > 0 
+                                THEN psh.total_amount * (p.profit_margin / 100.0)
+                            WHEN p.est_profit_amount IS NOT NULL AND p.est_profit_amount > 0 
+                                THEN psh.quantity * p.est_profit_amount
+                            ELSE psh.total_amount * 0.25
+                        END
+                    )
+                    FROM product_sales_history psh
+                    JOIN products p ON psh.product_id = p.id
+                    WHERE psh.sale_date = CURRENT_DATE
+                ), 0.0) AS today_profit,
+                COALESCE((
+                    SELECT SUM(
+                        CASE 
+                            WHEN p.profit_margin IS NOT NULL AND p.profit_margin > 0 
+                                THEN psh.total_amount * (p.profit_margin / 100.0)
+                            WHEN p.est_profit_amount IS NOT NULL AND p.est_profit_amount > 0 
+                                THEN psh.quantity * p.est_profit_amount
+                            ELSE psh.total_amount * 0.25
+                        END
+                    )
+                    FROM product_sales_history psh
+                    JOIN products p ON psh.product_id = p.id
+                    WHERE psh.sale_date = CURRENT_DATE - 1
+                ), 0.0) AS yesterday_profit,
+                COALESCE(
+                    NULLIF(
+                        (SELECT SUM(
+                            CASE 
+                                WHEN p.profit_margin IS NOT NULL AND p.profit_margin > 0 
+                                    THEN psh.total_amount * (p.profit_margin / 100.0)
+                                WHEN p.est_profit_amount IS NOT NULL AND p.est_profit_amount > 0 
+                                    THEN psh.quantity * p.est_profit_amount
+                                ELSE psh.total_amount * 0.25
+                            END
+                        )
+                        FROM product_sales_history psh
+                        JOIN products p ON psh.product_id = p.id),
+                        0.0
+                    ),
+                    (SELECT SUM(
+                        CASE 
+                            WHEN p.profit_margin IS NOT NULL AND p.profit_margin > 0 
+                                THEN p.revenue * (p.profit_margin / 100.0)
+                            WHEN p.est_profit_amount IS NOT NULL AND p.est_profit_amount > 0 
+                                THEN p.today_sold * p.est_profit_amount
+                            ELSE p.revenue * 0.25
+                        END
+                    )
+                    FROM products p),
+                    0.0
+                ) AS total_profit
         """;
         try (Connection conn = getConnection();
              Statement stmt = conn.createStatement();
@@ -46,9 +102,11 @@ public class PostgresDatabaseService {
                 int todayOrders = rs.getInt("today_orders");
                 double yesterdaySales = rs.getDouble("yesterday_sales");
                 int yesterdayOrders = rs.getInt("yesterday_orders");
+                int totalOrders = rs.getInt("total_orders");
 
-                double todayProfit = todaySales * 0.25;
-                double yesterdayProfit = yesterdaySales * 0.25;
+                double todayProfit = rs.getDouble("today_profit");
+                double yesterdayProfit = rs.getDouble("yesterday_profit");
+                double totalProfit = rs.getDouble("total_profit");
 
                 double totalProductsGrowth = totalProducts > 0 ? ((double) newProductsToday / totalProducts) * 100.0 : 0.0;
                 double totalInventoryGrowth = totalInventory > 0 ? ((double) newInventoryUnits / totalInventory) * 100.0 : 0.0;
@@ -79,23 +137,27 @@ public class PostgresDatabaseService {
                     "todayOrders": %d,
                     "todayOrdersGrowth": %.1f,
                     "yesterdayOrders": %d,
+                    "totalOrders": %d,
                     "todayProfit": %.2f,
                     "todayProfitGrowth": %.1f,
-                    "yesterdayProfit": %.2f
+                    "yesterdayProfit": %.2f,
+                    "totalProfit": %.2f
                 }
                 """,
                 totalProducts, totalProductsGrowth, newProductsToday,
                 totalInventory, totalInventoryGrowth, newInventoryUnits,
                 todaySales, todaySalesGrowth, yesterdaySales,
                 todayOrders, todayOrdersGrowth, yesterdayOrders,
-                todayProfit, todayProfitGrowth, yesterdayProfit
+                totalOrders,
+                todayProfit, todayProfitGrowth, yesterdayProfit,
+                totalProfit
                 );
             }
         } catch (Exception e) {
             System.err.println("Postgres getMetricsJson error: " + e.getMessage());
         }
         return """
-        { "totalProducts": 0, "totalProductsGrowth": 0.0, "newProductsToday": 0, "totalInventory": 0, "totalInventoryGrowth": 0.0, "newInventoryUnits": 0, "todaySales": 0.0, "todaySalesGrowth": 0.0, "yesterdaySales": 0.0, "todayOrders": 0, "todayOrdersGrowth": 0.0, "yesterdayOrders": 0, "todayProfit": 0.0, "todayProfitGrowth": 0.0, "yesterdayProfit": 0.0 }
+        { "totalProducts": 0, "totalProductsGrowth": 0.0, "newProductsToday": 0, "totalInventory": 0, "totalInventoryGrowth": 0.0, "newInventoryUnits": 0, "todaySales": 0.0, "todaySalesGrowth": 0.0, "yesterdaySales": 0.0, "todayOrders": 0, "todayOrdersGrowth": 0.0, "yesterdayOrders": 0, "totalOrders": 0, "todayProfit": 0.0, "todayProfitGrowth": 0.0, "yesterdayProfit": 0.0, "totalProfit": 0.0 }
         """;
     }
 
@@ -129,10 +191,13 @@ public class PostgresDatabaseService {
                     total_amount NUMERIC(14, 2) NOT NULL,
                     stock_before INT NOT NULL,
                     stock_after INT NOT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    order_id VARCHAR(50)
                 )
             """);
+            stmt.executeUpdate("ALTER TABLE product_sales_history ADD COLUMN IF NOT EXISTS order_id VARCHAR(50)");
             stmt.executeUpdate("CREATE INDEX IF NOT EXISTS idx_psh_prod_date ON product_sales_history(product_id, sale_date)");
+            stmt.executeUpdate("CREATE INDEX IF NOT EXISTS idx_psh_order_id ON product_sales_history(order_id)");
             stmt.executeUpdate("""
                 INSERT INTO product_sales_history (product_id, sale_date, size_name, quantity, unit_price, total_amount, stock_before, stock_after, created_at)
                 SELECT p.id, CURRENT_DATE, COALESCE((SELECT size_name FROM product_sizes WHERE product_id = p.id AND sold > 0 LIMIT 1), 'M'),
@@ -161,8 +226,12 @@ public class PostgresDatabaseService {
             stmt.executeUpdate("UPDATE orders SET balance_amount = GREATEST(0, total_amount - COALESCE(paid_amount, 0.0)) WHERE balance_amount IS NULL");
             stmt.executeUpdate("UPDATE orders SET payment_status = CASE WHEN COALESCE(balance_amount, 0.0) <= 0 THEN 'Paid' WHEN COALESCE(paid_amount, 0.0) > 0 THEN 'Partial' ELSE 'Unpaid' END WHERE payment_status IS NULL");
             stmt.executeUpdate("UPDATE orders SET billing_type = 'With Bill' WHERE billing_type IS NULL OR billing_type = ''");
-            stmt.executeUpdate("UPDATE orders SET payment_method = 'Cash' WHERE payment_method IS NULL OR payment_method = ''");
-            stmt.executeUpdate("UPDATE orders SET payment_note = '' WHERE payment_note IS NULL");
+            stmt.executeUpdate("UPDATE orders SET payment_method = 'Cash' WHERE (payment_method IS NULL OR payment_method = '') AND paid_amount > 0.001");
+            stmt.executeUpdate("UPDATE orders SET payment_method = '-' WHERE COALESCE(paid_amount, 0) <= 0.001");
+            stmt.executeUpdate("UPDATE orders SET order_date = created_at::date WHERE created_at IS NOT NULL");
+            stmt.executeUpdate("UPDATE product_sales_history SET sale_date = created_at::date WHERE created_at IS NOT NULL");
+            stmt.executeUpdate("UPDATE products p SET today_sold = COALESCE((SELECT SUM(quantity) FROM product_sales_history WHERE product_id = p.id AND sale_date = CURRENT_DATE), 0)");
+            stmt.executeUpdate("UPDATE products p SET revenue = COALESCE((SELECT SUM(total_amount) FROM product_sales_history WHERE product_id = p.id), p.revenue) WHERE EXISTS (SELECT 1 FROM product_sales_history WHERE product_id = p.id)");
 
             // Multi-Date Payment Installments Table
             stmt.executeUpdate("""
@@ -224,30 +293,214 @@ public class PostgresDatabaseService {
 
     // Delete single order from PostgreSQL
     public static boolean deleteOrder(String id) {
+        return deleteOrder(id, false);
+    }
+
+    public static boolean deleteOrder(String id, boolean restock) {
         if (id == null || id.trim().isEmpty()) return false;
         try (Connection conn = getConnection()) {
-            try (PreparedStatement delPay = conn.prepareStatement("DELETE FROM order_payments WHERE LOWER(TRIM(order_id)) = LOWER(TRIM(?))")) {
-                delPay.setString(1, id.trim());
-                delPay.executeUpdate();
-            }
-            String sql = "DELETE FROM orders WHERE LOWER(TRIM(id)) = LOWER(TRIM(?))";
-            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-                pstmt.setString(1, id.trim());
-                return pstmt.executeUpdate() > 0;
+            conn.setAutoCommit(false);
+            try {
+                // 1. Fetch order details before deleting
+                String ordSql = "SELECT product_id, items_summary, total_amount, paid_amount, order_date FROM orders WHERE LOWER(TRIM(id)) = LOWER(TRIM(?))";
+                String productId = null;
+                String itemsSummary = null;
+                double totalAmount = 0.0;
+                double paidAmount = 0.0;
+                java.sql.Date orderDate = null;
+                try (PreparedStatement pstmt = conn.prepareStatement(ordSql)) {
+                    pstmt.setString(1, id.trim());
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            productId = rs.getString("product_id");
+                            itemsSummary = rs.getString("items_summary");
+                            totalAmount = rs.getDouble("total_amount");
+                            paidAmount = rs.getDouble("paid_amount");
+                            orderDate = rs.getDate("order_date");
+                        }
+                    }
+                }
+
+                // If productId is not stored on the order, resolve it from items_summary or name
+                if (productId == null || productId.trim().isEmpty()) {
+                    if (itemsSummary != null && !itemsSummary.trim().isEmpty()) {
+                        int pIdx = itemsSummary.indexOf(" (");
+                        String prodName = (pIdx > 0) ? itemsSummary.substring(0, pIdx).trim() : itemsSummary.trim();
+                        try (PreparedStatement pstmt = conn.prepareStatement("SELECT id FROM products WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1")) {
+                            pstmt.setString(1, prodName);
+                            try (ResultSet rs = pstmt.executeQuery()) {
+                                if (rs.next()) {
+                                    productId = rs.getString("id");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Restock if requested
+                if (restock) {
+                    restoreStockForOrder(conn, id);
+                }
+
+                // 3. Find sales history linked to this order
+                double pshRevRemoved = 0.0;
+                int pshQtyRemoved = 0;
+                String pshSumSql = "SELECT COALESCE(SUM(total_amount), 0.0) as rev, COALESCE(SUM(quantity), 0) as qty FROM product_sales_history WHERE LOWER(TRIM(order_id)) = LOWER(TRIM(?))";
+                try (PreparedStatement pstmt = conn.prepareStatement(pshSumSql)) {
+                    pstmt.setString(1, id.trim());
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            pshRevRemoved = rs.getDouble("rev");
+                            pshQtyRemoved = rs.getInt("qty");
+                        }
+                    }
+                }
+
+                if (pshRevRemoved > 0.001 || pshQtyRemoved > 0) {
+                    // Delete order's sales history records
+                    try (PreparedStatement delPsh = conn.prepareStatement("DELETE FROM product_sales_history WHERE LOWER(TRIM(order_id)) = LOWER(TRIM(?))")) {
+                        delPsh.setString(1, id.trim());
+                        delPsh.executeUpdate();
+                    }
+                } else if (productId != null && !productId.trim().isEmpty()) {
+                    // Fallback for older orders without order_id recorded in product_sales_history
+                    int extractedQty = 0;
+                    if (itemsSummary != null) {
+                        if (itemsSummary.contains("- Total:")) {
+                            int tIdx = itemsSummary.indexOf("- Total:");
+                            int pcsIdx = itemsSummary.indexOf("pcs", tIdx);
+                            if (pcsIdx > tIdx) {
+                                try { extractedQty = Integer.parseInt(itemsSummary.substring(tIdx + 8, pcsIdx).trim()); } catch (Exception ignored) {}
+                            }
+                        } else if (itemsSummary.contains("Qty:")) {
+                            int qIdx = itemsSummary.indexOf("Qty:");
+                            int commaIdx = itemsSummary.indexOf(",", qIdx);
+                            int closeIdx = itemsSummary.indexOf(")", qIdx);
+                            int endIdx = (commaIdx > qIdx && commaIdx < (closeIdx > 0 ? closeIdx : itemsSummary.length())) ? commaIdx : closeIdx;
+                            if (endIdx > qIdx) {
+                                try { extractedQty = Integer.parseInt(itemsSummary.substring(qIdx + 4, endIdx).trim()); } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                    pshQtyRemoved = extractedQty;
+                    pshRevRemoved = totalAmount;
+
+                    if (orderDate != null) {
+                        String delOldPsh = "DELETE FROM product_sales_history WHERE id IN (SELECT id FROM product_sales_history WHERE product_id = ? AND sale_date = ? AND (order_id IS NULL OR order_id = '') ORDER BY id DESC LIMIT 5)";
+                        try (PreparedStatement delStmt = conn.prepareStatement(delOldPsh)) {
+                            delStmt.setString(1, productId);
+                            delStmt.setDate(2, orderDate);
+                            delStmt.executeUpdate();
+                        } catch (Exception ignored) {}
+                    }
+                }
+
+                // 4. Deduct revenue and today_sold from products table
+                double revToDeduct = (pshRevRemoved > 0.001) ? pshRevRemoved : totalAmount;
+                if (productId != null && !productId.trim().isEmpty()) {
+                    String updProdSql = """
+                        UPDATE products p
+                        SET revenue = COALESCE(
+                                (SELECT SUM(total_amount) FROM product_sales_history WHERE product_id = p.id),
+                                GREATEST(0.0, p.revenue - ?)
+                            ),
+                            today_sold = COALESCE(
+                                (SELECT SUM(quantity) FROM product_sales_history WHERE product_id = p.id AND sale_date = CURRENT_DATE),
+                                CASE WHEN ? = CURRENT_DATE THEN GREATEST(0, p.today_sold - ?) ELSE p.today_sold END
+                            ),
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE p.id = ?
+                    """;
+                    try (PreparedStatement pstmt = conn.prepareStatement(updProdSql)) {
+                        pstmt.setDouble(1, revToDeduct);
+                        pstmt.setDate(2, orderDate != null ? orderDate : new java.sql.Date(System.currentTimeMillis()));
+                        pstmt.setInt(3, pshQtyRemoved);
+                        pstmt.setString(4, productId);
+                        pstmt.executeUpdate();
+                    }
+                }
+
+                // 5. Update dashboard_metrics if the order was placed today
+                boolean isToday = (orderDate != null && orderDate.toLocalDate().equals(java.time.LocalDate.now()));
+                if (isToday) {
+                    String updMetricsSql = """
+                        UPDATE dashboard_metrics
+                        SET today_sales = GREATEST(0.0, COALESCE(
+                                (SELECT SUM(total_amount) FROM product_sales_history WHERE sale_date = CURRENT_DATE),
+                                today_sales - ?
+                            )),
+                            today_orders = GREATEST(0, today_orders - 1),
+                            today_profit = GREATEST(0.0, COALESCE(
+                                (SELECT SUM(
+                                    CASE 
+                                        WHEN p.profit_margin IS NOT NULL AND p.profit_margin > 0 
+                                            THEN psh.total_amount * (p.profit_margin / 100.0)
+                                        WHEN p.est_profit_amount IS NOT NULL AND p.est_profit_amount > 0 
+                                            THEN psh.quantity * p.est_profit_amount
+                                        ELSE psh.total_amount * 0.25
+                                    END
+                                 )
+                                 FROM product_sales_history psh
+                                 JOIN products p ON psh.product_id = p.id
+                                 WHERE psh.sale_date = CURRENT_DATE),
+                                today_profit - (? * 0.25)
+                            ))
+                    """;
+                    try (PreparedStatement pstmt = conn.prepareStatement(updMetricsSql)) {
+                        pstmt.setDouble(1, revToDeduct);
+                        pstmt.setDouble(2, revToDeduct);
+                        pstmt.executeUpdate();
+                    }
+                }
+
+                // 6. Delete all payment records linked to this order
+                try (PreparedStatement delPay = conn.prepareStatement("DELETE FROM order_payments WHERE LOWER(TRIM(order_id)) = LOWER(TRIM(?))")) {
+                    delPay.setString(1, id.trim());
+                    delPay.executeUpdate();
+                }
+
+                // 7. Delete the order itself
+                String sql = "DELETE FROM orders WHERE LOWER(TRIM(id)) = LOWER(TRIM(?))";
+                boolean deleted = false;
+                try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                    pstmt.setString(1, id.trim());
+                    deleted = pstmt.executeUpdate() > 0;
+                }
+
+                conn.commit();
+                return deleted;
+            } catch (Exception e) {
+                conn.rollback();
+                System.err.println("Postgres deleteOrder transaction error: " + e.getMessage());
+                return false;
+            } finally {
+                conn.setAutoCommit(true);
             }
         } catch (Exception e) {
-            System.err.println("Postgres deleteOrder error: " + e.getMessage());
+            System.err.println("Postgres deleteOrder connection error: " + e.getMessage());
             return false;
         }
     }
 
     // Delete all orders from PostgreSQL
     public static boolean deleteAllOrders() {
-        try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement()) {
-            stmt.executeUpdate("DELETE FROM order_payments");
-            stmt.executeUpdate("DELETE FROM orders");
-            return true;
+        try (Connection conn = getConnection()) {
+            conn.setAutoCommit(false);
+            try (Statement stmt = conn.createStatement()) {
+                stmt.executeUpdate("DELETE FROM order_payments");
+                stmt.executeUpdate("DELETE FROM orders");
+                stmt.executeUpdate("DELETE FROM product_sales_history WHERE order_id IS NOT NULL");
+                stmt.executeUpdate("UPDATE products p SET revenue = COALESCE((SELECT SUM(total_amount) FROM product_sales_history WHERE product_id = p.id), 0.0), today_sold = COALESCE((SELECT SUM(quantity) FROM product_sales_history WHERE product_id = p.id AND sale_date = CURRENT_DATE), 0)");
+                stmt.executeUpdate("UPDATE dashboard_metrics SET today_orders = 0, today_sales = COALESCE((SELECT SUM(total_amount) FROM product_sales_history WHERE sale_date = CURRENT_DATE), 0.0)");
+                conn.commit();
+                return true;
+            } catch (Exception e) {
+                conn.rollback();
+                System.err.println("Postgres deleteAllOrders error: " + e.getMessage());
+                return false;
+            } finally {
+                conn.setAutoCommit(true);
+            }
         } catch (Exception e) {
             System.err.println("Postgres deleteAllOrders error: " + e.getMessage());
             return false;
@@ -473,17 +726,50 @@ public class PostgresDatabaseService {
                 String bType = rs.getString("billing_type");
                 if (bType == null || bType.trim().isEmpty()) bType = "With Bill";
                 String pMethod = rs.getString("payment_method");
-                if (pMethod == null || pMethod.trim().isEmpty()) pMethod = "Cash";
+                if (paid <= 0.001) {
+                    pMethod = "-";
+                } else if (pMethod == null || pMethod.trim().isEmpty() || pMethod.equalsIgnoreCase("None")) {
+                    pMethod = "Cash";
+                }
                 String pNote = rs.getString("payment_note");
-                if (pNote == null) pNote = "";
+                if (pNote == null || pNote.trim().equals("0") || paid <= 0.001) {
+                    pNote = "";
+                }
+                Timestamp cat = rs.getTimestamp("created_at");
+                java.sql.Date ordDate = rs.getDate("order_date");
+                if (ordDate == null && cat != null) {
+                    ordDate = new java.sql.Date(cat.getTime());
+                }
+                String ordDateStr = (ordDate != null) ? ordDate.toString() : "";
+
+                String displayTimestamp;
+                if (cat != null) {
+                    java.time.LocalDateTime ldt = cat.toLocalDateTime();
+                    java.time.LocalDate orderLocalDate = ldt.toLocalDate();
+                    java.time.LocalDate today = java.time.LocalDate.now();
+                    java.time.format.DateTimeFormatter timeFmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a");
+                    
+                    if (orderLocalDate.equals(today)) {
+                        displayTimestamp = "Today, " + ldt.format(timeFmt);
+                    } else if (orderLocalDate.equals(today.minusDays(1))) {
+                        displayTimestamp = "Yesterday, " + ldt.format(timeFmt);
+                    } else {
+                        java.time.format.DateTimeFormatter dateFmt = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
+                        displayTimestamp = ldt.format(dateFmt);
+                    }
+                } else {
+                    displayTimestamp = rs.getString("order_timestamp");
+                }
 
                 sb.append(String.format(Locale.US, """
-                {"id":"%s","customer":"%s","items":"%s","total":%.2f,"paid":%.2f,"balance":%.2f,"paymentStatus":"%s","address":"%s","status":"%s","date":"%s","payments":%s,"billingType":"%s","paymentMethod":"%s","paymentNote":"%s"}
+                {"id":"%s","customer":"%s","items":"%s","total":%.2f,"paid":%.2f,"balance":%.2f,"paymentStatus":"%s","address":"%s","status":"%s","date":"%s","orderDate":"%s","createdAt":"%s","payments":%s,"billingType":"%s","paymentMethod":"%s","paymentNote":"%s"}
                 """,
                 rs.getString("id"), rs.getString("customer_name"), rs.getString("items_summary"),
                 total, paid, balance, payStatus,
                 rs.getString("delivery_address"), rs.getString("fulfillment_status"),
-                rs.getString("order_timestamp"),
+                displayTimestamp,
+                ordDateStr,
+                cat != null ? cat.toString() : "",
                 paymentsJson,
                 bType,
                 pMethod,
@@ -501,7 +787,7 @@ public class PostgresDatabaseService {
     // 4. Fetch Transactions from Database
     public static String getTransactionsJson() {
         initSchema();
-        String sql = "SELECT * FROM transactions ORDER BY id DESC";
+        String sql = "SELECT * FROM transactions ORDER BY created_at DESC, id DESC";
         StringBuilder sb = new StringBuilder("[");
         try (Connection conn = getConnection();
              Statement stmt = conn.createStatement();
@@ -509,12 +795,39 @@ public class PostgresDatabaseService {
             boolean first = true;
             while (rs.next()) {
                 if (!first) sb.append(",");
+                Timestamp cat = rs.getTimestamp("created_at");
+                String displayTime;
+                if (cat != null) {
+                    java.time.LocalDateTime ldt = cat.toLocalDateTime();
+                    java.time.LocalDate txDate = ldt.toLocalDate();
+                    java.time.LocalDate today = java.time.LocalDate.now();
+                    java.time.format.DateTimeFormatter timeFmt = java.time.format.DateTimeFormatter.ofPattern("hh:mm a");
+                    long diffMillis = System.currentTimeMillis() - cat.getTime();
+                    long diffMins = Math.max(0, diffMillis / (60 * 1000));
+                    
+                    if (diffMins < 1) {
+                        displayTime = "Just now";
+                    } else if (diffMins < 60) {
+                        displayTime = diffMins + " mins ago";
+                    } else if (txDate.equals(today)) {
+                        displayTime = "Today, " + ldt.format(timeFmt);
+                    } else if (txDate.equals(today.minusDays(1))) {
+                        displayTime = "Yesterday, " + ldt.format(timeFmt);
+                    } else {
+                        java.time.format.DateTimeFormatter dateFmt = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
+                        displayTime = ldt.format(dateFmt);
+                    }
+                } else {
+                    displayTime = rs.getString("timestamp_text");
+                }
+
                 sb.append(String.format(Locale.US, """
-                {"id":"%s","customer":"%s","item":"%s","amount":%.2f,"method":"%s","status":"%s","time":"%s"}
+                {"id":"%s","customer":"%s","item":"%s","amount":%.2f,"method":"%s","status":"%s","time":"%s","createdAt":"%s"}
                 """,
                 rs.getString("id"), rs.getString("customer_name"), rs.getString("purchased_items"),
                 rs.getDouble("amount"), rs.getString("payment_method"), rs.getString("payment_status"),
-                rs.getString("timestamp_text")
+                displayTime,
+                cat != null ? cat.toString() : ""
                 ));
                 first = false;
             }
@@ -745,12 +1058,9 @@ public class PostgresDatabaseService {
             SELECT 
                 d.day_label as label,
                 d.d as full_date,
-                COALESCE(SUM(psh.total_amount), 0.0) as sales_val,
-                COALESCE(SUM(psh.quantity), 0) as units_val,
-                COALESCE(COUNT(psh.id), 0) as orders_val
+                COALESCE((SELECT SUM(psh.total_amount) FROM product_sales_history psh WHERE psh.sale_date = d.d), 0.0) as sales_val,
+                COALESCE((SELECT COUNT(*) FROM orders o WHERE o.order_date = d.d), 0) as orders_val
             FROM days d
-            LEFT JOIN product_sales_history psh ON psh.sale_date = d.d
-            GROUP BY d.day_label, d.d, d.ord
             ORDER BY d.ord ASC
         """;
         StringBuilder sb = new StringBuilder("[");
@@ -762,16 +1072,6 @@ public class PostgresDatabaseService {
                 if (!first) sb.append(",");
                 double sales = rs.getDouble("sales_val");
                 int orders = rs.getInt("orders_val");
-                // If on today sales_val is 0 but products table has today_sold and revenue, show them on today
-                if (rs.getDate("full_date").toString().equals(java.time.LocalDate.now().toString()) && sales == 0.0) {
-                    try (Statement pStmt = conn.createStatement();
-                         ResultSet prs = pStmt.executeQuery("SELECT COALESCE(SUM(revenue), 0.0) as r, COALESCE(SUM(today_sold), 0) as s FROM products")) {
-                        if (prs.next()) {
-                            sales = prs.getDouble("r");
-                            orders = prs.getInt("s");
-                        }
-                    }
-                }
                 sb.append(String.format(Locale.US, """
                 {"label":"%s","date":"%s","sales":%.2f,"orders":%d}
                 """,
@@ -956,9 +1256,16 @@ public class PostgresDatabaseService {
     }
 
     // 9. Add New Product in PostgreSQL
-    public static void addProduct(String name, String category, double price, int stock) {
+    public static void addProduct(String name, String category, double price, int stock, Map<String, Integer> customSizes) {
         initSchema();
         String id = "p_" + System.currentTimeMillis();
+        int calculatedStock = stock;
+        if (customSizes != null && !customSizes.isEmpty()) {
+            int sum = 0;
+            for (int q : customSizes.values()) sum += q;
+            if (sum > 0) calculatedStock = sum;
+        }
+
         String sql = "INSERT INTO products (id, name, category, price, stock, today_sold, revenue, status, trend_rate, change_7d, change_30d, is_newly_listed, icon, initial_stock, created_at) VALUES (?, ?, ?, ?, ?, 0, 0, 'Growing', 10.0, 5.0, 12.0, true, 'box', ?, CURRENT_TIMESTAMP)";
         try (Connection conn = getConnection()) {
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -966,20 +1273,34 @@ public class PostgresDatabaseService {
                 pstmt.setString(2, name);
                 pstmt.setString(3, category);
                 pstmt.setDouble(4, price);
-                pstmt.setInt(5, stock);
-                pstmt.setInt(6, stock);
+                pstmt.setInt(5, calculatedStock);
+                pstmt.setInt(6, calculatedStock);
                 pstmt.executeUpdate();
             }
             
             // Increment metrics
             try (Statement stmt = conn.createStatement()) {
-                stmt.executeUpdate("UPDATE dashboard_metrics SET total_products = total_products + 1, total_inventory = total_inventory + " + stock);
+                stmt.executeUpdate("UPDATE dashboard_metrics SET total_products = total_products + 1, total_inventory = total_inventory + " + calculatedStock);
             }
 
-            ensureProductSizes(conn, id, category, stock);
+            if (customSizes != null && !customSizes.isEmpty()) {
+                for (Map.Entry<String, Integer> entry : customSizes.entrySet()) {
+                    String sz = entry.getKey().trim();
+                    int q = entry.getValue();
+                    if (!sz.isEmpty()) {
+                        insertSize(conn, id, sz, Math.max(0, q));
+                    }
+                }
+            } else {
+                ensureProductSizes(conn, id, category, calculatedStock);
+            }
         } catch (Exception e) {
             System.err.println("Postgres addProduct error: " + e.getMessage());
         }
+    }
+
+    public static void addProduct(String name, String category, double price, int stock) {
+        addProduct(name, category, price, stock, null);
     }
 
     // 10. Record Stock Addition (Restock) with separate audit record
@@ -1241,6 +1562,10 @@ public class PostgresDatabaseService {
     }
 
     public static boolean recordSale(String productId, int quantity, String sizeName, String saleDateStr, String customerName, String deliveryAddress, String fulfillmentStatus, double paidAmount, String billingType, String paymentMethod, String paymentNote) {
+        return recordSale(productId, quantity, sizeName, saleDateStr, customerName, deliveryAddress, fulfillmentStatus, paidAmount, billingType, paymentMethod, paymentNote, -1.0, 0.0, -1.0);
+    }
+
+    public static boolean recordSale(String productId, int quantity, String sizeName, String saleDateStr, String customerName, String deliveryAddress, String fulfillmentStatus, double paidAmount, String billingType, String paymentMethod, String paymentNote, double customUnitPrice, double customGstRate, double customTotalAmount) {
         initSchema();
         if (productId == null || productId.trim().isEmpty()) return false;
         String pId = productId.trim();
@@ -1342,10 +1667,21 @@ public class PostgresDatabaseService {
                     return false; // Insufficient stock
                 }
 
+                if (customUnitPrice > 0) {
+                    price = customUnitPrice;
+                }
+
                 int newStock = currentStock - quantity;
                 int newSold = isToday ? (currentSold + quantity) : currentSold;
-                double addedRevenue = quantity * price;
-                double newRev = currentRev + addedRevenue;
+                double baseRevenue = quantity * price;
+                double addedRevenue = baseRevenue;
+                if (customTotalAmount > 0) {
+                    addedRevenue = customTotalAmount;
+                } else if (customGstRate > 0) {
+                    addedRevenue = baseRevenue + (baseRevenue * (customGstRate / 100.0));
+                }
+                // Product sales revenue must ALWAYS exclude GST!
+                double newRev = currentRev + baseRevenue;
                 if (initialStock <= 0) {
                     initialStock = currentStock + currentSold;
                 }
@@ -1360,6 +1696,8 @@ public class PostgresDatabaseService {
                     pstmt.setString(5, realId);
                     pstmt.executeUpdate();
                 }
+
+                String orderId = "ORD-" + (1000 + (int)(System.currentTimeMillis() % 9000));
 
                 // 3 & 4. Deduct size stocks and insert sales history
                 if (!multiSizes.isEmpty()) {
@@ -1377,7 +1715,7 @@ public class PostgresDatabaseService {
                             pstmt.executeUpdate();
                         }
 
-                        String insertHistorySql = "INSERT INTO product_sales_history (product_id, sale_date, size_name, quantity, unit_price, total_amount, stock_before, stock_after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                        String insertHistorySql = "INSERT INTO product_sales_history (product_id, sale_date, size_name, quantity, unit_price, total_amount, stock_before, stock_after, created_at, order_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                         try (PreparedStatement pstmt = conn.prepareStatement(insertHistorySql)) {
                             pstmt.setString(1, realId);
                             pstmt.setDate(2, saleSqlDate);
@@ -1391,6 +1729,7 @@ public class PostgresDatabaseService {
                                 ? new Timestamp(System.currentTimeMillis()) 
                                 : Timestamp.valueOf(chosenDate.atTime(12, 0, 0));
                             pstmt.setTimestamp(9, histTs);
+                            pstmt.setString(10, orderId);
                             pstmt.executeUpdate();
                         }
                     }
@@ -1406,26 +1745,25 @@ public class PostgresDatabaseService {
                         }
                     }
 
-                    String insertHistorySql = "INSERT INTO product_sales_history (product_id, sale_date, size_name, quantity, unit_price, total_amount, stock_before, stock_after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    String insertHistorySql = "INSERT INTO product_sales_history (product_id, sale_date, size_name, quantity, unit_price, total_amount, stock_before, stock_after, created_at, order_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                     try (PreparedStatement pstmt = conn.prepareStatement(insertHistorySql)) {
                         pstmt.setString(1, realId);
                         pstmt.setDate(2, saleSqlDate);
                         pstmt.setString(3, (sizeName != null && !sizeName.trim().isEmpty()) ? sizeName.trim() : "All");
                         pstmt.setInt(4, quantity);
                         pstmt.setDouble(5, price);
-                        pstmt.setDouble(6, addedRevenue);
+                        pstmt.setDouble(6, baseRevenue);
                         pstmt.setInt(7, currentStock);
                         pstmt.setInt(8, newStock);
                         Timestamp histTs = isToday 
                             ? new Timestamp(System.currentTimeMillis()) 
                             : Timestamp.valueOf(chosenDate.atTime(12, 0, 0));
                         pstmt.setTimestamp(9, histTs);
+                        pstmt.setString(10, orderId);
                         pstmt.executeUpdate();
                     }
                 }
 
-                // 5. Record transaction in PostgreSQL
-                String txnId = "txn_" + System.currentTimeMillis();
                 String itemSummary;
                 if (!multiSizes.isEmpty()) {
                     StringBuilder ssb = new StringBuilder();
@@ -1441,17 +1779,12 @@ public class PostgresDatabaseService {
                 } else {
                     itemSummary = String.format("%s (Qty: %d%s)", name, quantity, (sizeName != null && !sizeName.isEmpty()) ? ", Size: " + sizeName : "");
                 }
-                String insertTxnSql = "INSERT INTO transactions (id, customer_name, purchased_items, amount, payment_method, payment_status, timestamp_text) VALUES (?, 'Market Sales Counter', ?, ?, 'Direct Sale', 'Completed', ?)";
-                try (PreparedStatement pstmt = conn.prepareStatement(insertTxnSql)) {
-                    pstmt.setString(1, txnId);
-                    pstmt.setString(2, itemSummary);
-                    pstmt.setDouble(3, addedRevenue);
-                    pstmt.setString(4, isToday ? "Just Now" : (chosenDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy")) + ", 12:00 PM"));
-                    pstmt.executeUpdate();
+                if (customGstRate > 0) {
+                    itemSummary = itemSummary + String.format(" [Rate: ₹%.2f + %.1f%% GST]", price, customGstRate);
+                } else if (customUnitPrice > 0) {
+                    itemSummary = itemSummary + String.format(" [Rate: ₹%.2f/pc]", price);
                 }
-
-                // 5b. Record real order in PostgreSQL
-                String orderId = "ORD-" + (1000 + (int)(System.currentTimeMillis() % 9000));
+                // 5. Record real order in PostgreSQL
                 String[] sampleAddresses = {"Chennai, TN", "Bangalore, KA", "Mumbai, MH", "Coimbatore, TN", "Hyderabad, TS", "Delhi, DL"};
                 String[] sampleCustomers = {"Sanjay Reddy", "Deepa Nair", "Rahul Sharma", "Ananya Roy", "Karthik Raja", "Priya Raman"};
                 String custName = (customerName != null && !customerName.trim().isEmpty()) 
@@ -1469,9 +1802,13 @@ public class PostgresDatabaseService {
 
                 double finalPaid = paidAmount >= 0 ? paidAmount : addedRevenue;
                 double finalBalance = Math.max(0.0, addedRevenue - finalPaid);
-                String payStatus = finalBalance <= 0.001 ? "Paid" : (finalPaid > 0 ? "Partial" : "Unpaid");
-                String finalPayMethod = (paymentMethod != null && !paymentMethod.trim().isEmpty()) ? paymentMethod.trim() : "Cash";
-                String finalPayNote = paymentNote != null ? paymentNote.trim() : "";
+                String payStatus = finalBalance <= 0.001 ? "Paid" : (finalPaid > 0.001 ? "Partial" : "Unpaid");
+                String finalPayMethod = (finalPaid > 0.001 && paymentMethod != null && !paymentMethod.trim().isEmpty() && !paymentMethod.equalsIgnoreCase("None") && !paymentMethod.equals("-")) 
+                    ? paymentMethod.trim() 
+                    : "-";
+                String finalPayNote = (finalPaid > 0.001 && paymentNote != null && !paymentNote.trim().equals("0")) 
+                    ? paymentNote.trim() 
+                    : "";
 
                 String insertOrdSql = "INSERT INTO orders (id, customer_name, items_summary, total_amount, delivery_address, fulfillment_status, order_timestamp, paid_amount, balance_amount, payment_status, product_id, order_date, billing_type, payment_method, payment_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 try (PreparedStatement pstmt = conn.prepareStatement(insertOrdSql)) {
@@ -1493,8 +1830,23 @@ public class PostgresDatabaseService {
                     pstmt.executeUpdate();
                 }
 
-                // Record initial payment into order_payments
-                if (finalPaid > 0) {
+                // Record financial transaction ONLY when actual payment was made!
+                if (finalPaid > 0.001) {
+                    String txnId = "txn_" + System.currentTimeMillis();
+                    String txnStatus = finalBalance <= 0.001 ? "Completed" : "Partial";
+                    String insertTxnSql = "INSERT INTO transactions (id, customer_name, purchased_items, amount, payment_method, payment_status, timestamp_text) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                    try (PreparedStatement pstmt = conn.prepareStatement(insertTxnSql)) {
+                        pstmt.setString(1, txnId);
+                        pstmt.setString(2, custName);
+                        pstmt.setString(3, itemSummary);
+                        pstmt.setDouble(4, finalPaid);
+                        pstmt.setString(5, finalPayMethod);
+                        pstmt.setString(6, txnStatus);
+                        pstmt.setString(7, isToday ? "Just Now" : (chosenDate.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy")) + ", 12:00 PM"));
+                        pstmt.executeUpdate();
+                    }
+
+                    // Record initial payment into order_payments
                     String insertPaySql = """
                         INSERT INTO order_payments (order_id, customer_name, payment_date, amount, payment_method, note)
                         VALUES (?, ?, ?, ?, ?, ?)
@@ -1513,8 +1865,8 @@ public class PostgresDatabaseService {
                 // 6. Update dashboard metrics using product's configured profit margin
                 String updateMetricsSql = "UPDATE dashboard_metrics SET total_inventory = (SELECT COALESCE(SUM(stock), 0) FROM products), today_sales = today_sales + ?, today_orders = today_orders + 1, today_profit = today_profit + ?";
                 try (PreparedStatement pstmt = conn.prepareStatement(updateMetricsSql)) {
-                    pstmt.setDouble(1, addedRevenue);
-                    pstmt.setDouble(2, addedRevenue * (prodProfitMargin / 100.0));
+                    pstmt.setDouble(1, baseRevenue);
+                    pstmt.setDouble(2, baseRevenue * (prodProfitMargin / 100.0));
                     pstmt.executeUpdate();
                 }
 
@@ -1547,6 +1899,10 @@ public class PostgresDatabaseService {
     }
 
     public static boolean createCustomerOrder(String productId, String customerName, int quantity, String sizeName, String address, String fulfillmentStatus, double paidAmount, String billingType, String paymentMethod, String paymentNote) {
+        return createCustomerOrder(productId, customerName, quantity, sizeName, address, fulfillmentStatus, paidAmount, billingType, paymentMethod, paymentNote, -1.0, 0.0, -1.0);
+    }
+
+    public static boolean createCustomerOrder(String productId, String customerName, int quantity, String sizeName, String address, String fulfillmentStatus, double paidAmount, String billingType, String paymentMethod, String paymentNote, double customUnitPrice, double customGstRate, double customTotalAmount) {
         if (productId == null || productId.trim().isEmpty()) return false;
         Map<String, Integer> multi = parseSizeQuantities(sizeName);
         if (!multi.isEmpty()) {
@@ -1555,7 +1911,7 @@ public class PostgresDatabaseService {
             if (qSum > 0) quantity = qSum;
         }
         if (quantity <= 0) return false;
-        return recordSale(productId, quantity, sizeName, null, customerName, address, fulfillmentStatus, paidAmount, billingType, paymentMethod, paymentNote);
+        return recordSale(productId, quantity, sizeName, null, customerName, address, fulfillmentStatus, paidAmount, billingType, paymentMethod, paymentNote, customUnitPrice, customGstRate, customTotalAmount);
     }
 
     // 15c. Update Order Details and Payment Status in PostgreSQL
@@ -1575,6 +1931,10 @@ public class PostgresDatabaseService {
         }
         if (paymentStatus == null || paymentStatus.trim().isEmpty()) {
             paymentStatus = balanceAmount <= 0.001 ? "Paid" : (paidAmount > 0 ? "Partial" : "Unpaid");
+        }
+        if (paidAmount <= 0.001) {
+            paymentMethod = "-";
+            paymentNote = "";
         }
         String sql = """
             UPDATE orders
@@ -1670,14 +2030,30 @@ public class PostgresDatabaseService {
                     UPDATE orders
                     SET paid_amount = ?,
                         balance_amount = ?,
-                        payment_status = ?
+                        payment_status = ?,
+                        payment_method = CASE WHEN payment_method IS NULL OR payment_method = '-' OR payment_method = '' OR payment_method = 'None' THEN ? ELSE payment_method END
                     WHERE LOWER(TRIM(id)) = LOWER(TRIM(?))
                 """;
                 try (PreparedStatement pstmt = conn.prepareStatement(updateSql)) {
                     pstmt.setDouble(1, totalPaidSoFar);
                     pstmt.setDouble(2, newBalance);
                     pstmt.setString(3, newStatus);
-                    pstmt.setString(4, orderId.trim());
+                    pstmt.setString(4, (paymentMethod != null && !paymentMethod.trim().isEmpty()) ? paymentMethod.trim() : "Cash");
+                    pstmt.setString(5, orderId.trim());
+                    pstmt.executeUpdate();
+                }
+
+                // Log payment installment into transactions stream
+                String txnId = "txn_" + System.currentTimeMillis();
+                String txnStatus = newBalance <= 0.001 ? "Completed" : "Partial";
+                String insertTxnSql = "INSERT INTO transactions (id, customer_name, purchased_items, amount, payment_method, payment_status, timestamp_text) VALUES (?, ?, ?, ?, ?, ?, 'Just Now')";
+                try (PreparedStatement pstmt = conn.prepareStatement(insertTxnSql)) {
+                    pstmt.setString(1, txnId);
+                    pstmt.setString(2, cust);
+                    pstmt.setString(3, "Installment Payment for Order " + orderId.trim());
+                    pstmt.setDouble(4, amount);
+                    pstmt.setString(5, (paymentMethod != null && !paymentMethod.trim().isEmpty()) ? paymentMethod.trim() : "Cash");
+                    pstmt.setString(6, txnStatus);
                     pstmt.executeUpdate();
                 }
 
@@ -1694,6 +2070,224 @@ public class PostgresDatabaseService {
             System.err.println("Postgres connection error in addOrderPayment: " + e.getMessage());
             return false;
         }
+    }
+
+    // Helper: Restore stock to products and product_sizes from an order's items_summary
+    public static void restoreStockForOrder(Connection conn, String orderId) {
+        if (orderId == null || orderId.trim().isEmpty()) return;
+        try {
+            String sql = "SELECT items_summary, total_amount FROM orders WHERE LOWER(TRIM(id)) = LOWER(TRIM(?))";
+            String itemsSummary = null;
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, orderId.trim());
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        itemsSummary = rs.getString("items_summary");
+                    }
+                }
+            }
+
+            if (itemsSummary == null || itemsSummary.trim().isEmpty()) return;
+
+            int pIdx = itemsSummary.indexOf(" (");
+            String prodName = (pIdx > 0) ? itemsSummary.substring(0, pIdx).trim() : itemsSummary.trim();
+
+            String findProdSql = "SELECT id, stock, category FROM products WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1";
+            String productId = null;
+            try (PreparedStatement pstmt = conn.prepareStatement(findProdSql)) {
+                pstmt.setString(1, prodName);
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    if (rs.next()) {
+                        productId = rs.getString("id");
+                    }
+                }
+            }
+
+            if (productId == null) return;
+
+            int totalQty = 0;
+            if (itemsSummary.contains("- Total:")) {
+                int tIdx = itemsSummary.indexOf("- Total:");
+                int pcsIdx = itemsSummary.indexOf("pcs", tIdx);
+                if (pcsIdx > tIdx) {
+                    try {
+                        totalQty = Integer.parseInt(itemsSummary.substring(tIdx + 8, pcsIdx).trim());
+                    } catch (Exception ignored) {}
+                }
+            } else if (itemsSummary.contains("Qty:")) {
+                int qIdx = itemsSummary.indexOf("Qty:");
+                int commaIdx = itemsSummary.indexOf(",", qIdx);
+                int closeIdx = itemsSummary.indexOf(")", qIdx);
+                int endIdx = (commaIdx > qIdx && commaIdx < (closeIdx > 0 ? closeIdx : itemsSummary.length())) ? commaIdx : closeIdx;
+                if (endIdx > qIdx) {
+                    try {
+                        totalQty = Integer.parseInt(itemsSummary.substring(qIdx + 4, endIdx).trim());
+                    } catch (Exception ignored) {}
+                }
+            }
+
+            // Restore individual sizes if formatted like (32: 1, 34: 1, 36: 1 ...)
+            if (pIdx > 0 && itemsSummary.contains(":") && itemsSummary.contains(")")) {
+                int closeParen = itemsSummary.indexOf(")", pIdx);
+                if (closeParen > pIdx) {
+                    String inner = itemsSummary.substring(pIdx + 2, closeParen);
+                    if (inner.contains("- Total:")) {
+                        inner = inner.substring(0, inner.indexOf("- Total:")).trim();
+                    }
+                    String[] sizeParts = inner.split(",");
+                    int parsedQtySum = 0;
+                    for (String sp : sizeParts) {
+                        if (sp.contains(":")) {
+                            String[] kv = sp.split(":");
+                            if (kv.length >= 2) {
+                                String sName = kv[0].replace("Size", "").trim();
+                                try {
+                                    int sQty = Integer.parseInt(kv[1].trim());
+                                    if (sQty > 0) {
+                                        parsedQtySum += sQty;
+                                        String updSizeSql = "UPDATE product_sizes SET stock = stock + ?, sold = GREATEST(0, sold - ?) WHERE product_id = ? AND LOWER(TRIM(size_name)) = LOWER(TRIM(?))";
+                                        try (PreparedStatement pstmt = conn.prepareStatement(updSizeSql)) {
+                                            pstmt.setInt(1, sQty);
+                                            pstmt.setInt(2, sQty);
+                                            pstmt.setString(3, productId);
+                                            pstmt.setString(4, sName);
+                                            pstmt.executeUpdate();
+                                        }
+                                    }
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                    if (totalQty <= 0 && parsedQtySum > 0) {
+                        totalQty = parsedQtySum;
+                    }
+                }
+            }
+
+            // Restore products table stock
+            if (totalQty > 0) {
+                String updProdSql = "UPDATE products SET stock = stock + ?, today_sold = GREATEST(0, today_sold - ?) WHERE id = ?";
+                try (PreparedStatement pstmt = conn.prepareStatement(updProdSql)) {
+                    pstmt.setInt(1, totalQty);
+                    pstmt.setInt(2, totalQty);
+                    pstmt.setString(3, productId);
+                    pstmt.executeUpdate();
+                }
+
+                // Log into product_stock_additions
+                String addSql = """
+                    INSERT INTO product_stock_additions (product_id, product_name, quantity, size_breakdown, supplier, note)
+                    VALUES (?, ?, ?, ?, 'Order Restock', ?)
+                """;
+                try (PreparedStatement pstmt = conn.prepareStatement(addSql)) {
+                    pstmt.setString(1, productId);
+                    pstmt.setString(2, prodName);
+                    pstmt.setInt(3, totalQty);
+                    pstmt.setString(4, itemsSummary);
+                    pstmt.setString(5, "Restocked on payment removal for order " + orderId.trim());
+                    pstmt.executeUpdate();
+                } catch (Exception ignored) {}
+            }
+        } catch (Exception e) {
+            System.err.println("Error restoring stock for order " + orderId + ": " + e.getMessage());
+        }
+    }
+
+    // Delete single order payment from PostgreSQL and update the corresponding order (with optional restock)
+    public static boolean deleteOrderPayment(int paymentId, boolean restock) {
+        if (paymentId <= 0) return false;
+        try (Connection conn = getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String orderId = null;
+                double paymentAmount = 0.0;
+                String checkSql = "SELECT order_id, amount FROM order_payments WHERE id = ?";
+                try (PreparedStatement pstmt = conn.prepareStatement(checkSql)) {
+                    pstmt.setInt(1, paymentId);
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            orderId = rs.getString("order_id");
+                            paymentAmount = rs.getDouble("amount");
+                        }
+                    }
+                }
+
+                if (orderId == null || orderId.trim().isEmpty()) {
+                    conn.rollback();
+                    return false;
+                }
+
+                // If restock requested, return order items to inventory
+                if (restock) {
+                    restoreStockForOrder(conn, orderId);
+                }
+
+                // Delete the payment entry
+                String delSql = "DELETE FROM order_payments WHERE id = ?";
+                try (PreparedStatement pstmt = conn.prepareStatement(delSql)) {
+                    pstmt.setInt(1, paymentId);
+                    pstmt.executeUpdate();
+                }
+
+                // Get original order total
+                double orderTotal = 0.0;
+                String ordSql = "SELECT total_amount FROM orders WHERE LOWER(TRIM(id)) = LOWER(TRIM(?))";
+                try (PreparedStatement pstmt = conn.prepareStatement(ordSql)) {
+                    pstmt.setString(1, orderId.trim());
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            orderTotal = rs.getDouble("total_amount");
+                        }
+                    }
+                }
+
+                // Recalculate remaining payments for this order
+                double totalPaidSoFar = 0.0;
+                String sumSql = "SELECT COALESCE(SUM(amount), 0.0) AS sum_paid FROM order_payments WHERE LOWER(TRIM(order_id)) = LOWER(TRIM(?))";
+                try (PreparedStatement pstmt = conn.prepareStatement(sumSql)) {
+                    pstmt.setString(1, orderId.trim());
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            totalPaidSoFar = rs.getDouble("sum_paid");
+                        }
+                    }
+                }
+
+                double newBalance = Math.max(0.0, orderTotal - totalPaidSoFar);
+                String newStatus = newBalance <= 0.001 ? "Paid" : (totalPaidSoFar > 0 ? "Partial" : "Unpaid");
+
+                String updateSql = """
+                    UPDATE orders
+                    SET paid_amount = ?,
+                        balance_amount = ?,
+                        payment_status = ?
+                    WHERE LOWER(TRIM(id)) = LOWER(TRIM(?))
+                """;
+                try (PreparedStatement pstmt = conn.prepareStatement(updateSql)) {
+                    pstmt.setDouble(1, totalPaidSoFar);
+                    pstmt.setDouble(2, newBalance);
+                    pstmt.setString(3, newStatus);
+                    pstmt.setString(4, orderId.trim());
+                    pstmt.executeUpdate();
+                }
+
+                conn.commit();
+                return true;
+            } catch (Exception e) {
+                conn.rollback();
+                System.err.println("Postgres deleteOrderPayment error: " + e.getMessage());
+                return false;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (Exception e) {
+            System.err.println("Postgres connection error in deleteOrderPayment: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public static boolean deleteOrderPayment(int paymentId) {
+        return deleteOrderPayment(paymentId, false);
     }
 
     // 15e. Fetch Customer Order History and Payment Ledger
@@ -2024,17 +2618,34 @@ public class PostgresDatabaseService {
                 initialStock = currentStock + todaySold;
             }
 
-            // 2. Sales and Revenue on Target Date
+            // 2. Sales and Revenue on Target Date (Excluding GST)
             int soldOnDate = 0;
             double revenueOnDate = 0.0;
-            String dateMetricsSql = "SELECT COALESCE(SUM(quantity), 0) as sold_cnt, COALESCE(SUM(total_amount), 0.0) as rev_amt FROM product_sales_history WHERE product_id = ? AND sale_date = ?";
-            try (PreparedStatement pstmt = conn.prepareStatement(dateMetricsSql)) {
-                pstmt.setString(1, realId);
-                pstmt.setDate(2, targetSqlDate);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) {
-                        soldOnDate = rs.getInt("sold_cnt");
-                        revenueOnDate = rs.getDouble("rev_amt");
+            if (isAllTime) {
+                String allTimeSql = "SELECT COALESCE(SUM(quantity), 0) as sold_cnt, COALESCE(SUM(total_amount), 0.0) as rev_amt FROM product_sales_history WHERE product_id = ?";
+                try (PreparedStatement pstmt = conn.prepareStatement(allTimeSql)) {
+                    pstmt.setString(1, realId);
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            soldOnDate = rs.getInt("sold_cnt");
+                            revenueOnDate = rs.getDouble("rev_amt");
+                        }
+                    }
+                }
+                if (soldOnDate == 0 && todaySold > 0) {
+                    soldOnDate = todaySold;
+                    revenueOnDate = totalRevenue;
+                }
+            } else {
+                String dateMetricsSql = "SELECT COALESCE(SUM(quantity), 0) as sold_cnt, COALESCE(SUM(total_amount), 0.0) as rev_amt FROM product_sales_history WHERE product_id = ? AND sale_date = ?";
+                try (PreparedStatement pstmt = conn.prepareStatement(dateMetricsSql)) {
+                    pstmt.setString(1, realId);
+                    pstmt.setDate(2, targetSqlDate);
+                    try (ResultSet rs = pstmt.executeQuery()) {
+                        if (rs.next()) {
+                            soldOnDate = rs.getInt("sold_cnt");
+                            revenueOnDate = rs.getDouble("rev_amt");
+                        }
                     }
                 }
             }
@@ -2526,5 +3137,41 @@ public class PostgresDatabaseService {
             System.err.println("Postgres getStockAdditionsJson error: " + e.getMessage());
             return "[]";
         }
+    }
+
+    // Fetch live metadata and actual table row counts from product_market_db
+    public static String getTablesJson() {
+        initSchema();
+        int prodCount = 0, catCount = 0, ordCount = 0, txnCount = 0, lsCount = 0, mhCount = 0, pshCount = 0, psaCount = 0, psCount = 0;
+        try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM products")) { if (rs.next()) prodCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM categories")) { if (rs.next()) catCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM orders")) { if (rs.next()) ordCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM transactions")) { if (rs.next()) txnCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM product_sizes")) { if (rs.next()) psCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM product_sales_history")) { if (rs.next()) pshCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM product_stock_additions")) { if (rs.next()) psaCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM products WHERE stock < 20")) { if (rs.next()) lsCount = rs.getInt(1); }
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM products WHERE is_trending = true OR is_newly_listed = true OR is_declining = true")) { if (rs.next()) mhCount = rs.getInt(1); }
+        } catch (Exception e) {
+            System.err.println("Postgres getTablesJson error: " + e.getMessage());
+        }
+
+        return String.format(Locale.US, """
+        [
+            { "name": "products", "rowCount": %d, "description": "Product stock catalog, prices, and velocities", "columns": ["id", "name", "category", "price", "stock", "today_sold", "revenue", "status", "trend_rate"] },
+            { "name": "dashboard_metrics", "rowCount": %d, "description": "Aggregated daily KPI metrics", "columns": ["id", "total_products", "total_inventory", "today_sales", "today_orders", "today_profit"] },
+            { "name": "categories", "rowCount": %d, "description": "Product category market share breakdown", "columns": ["id", "name", "share_percentage", "revenue", "trend_rate", "color"] },
+            { "name": "sales_performance", "rowCount": 7, "description": "Dual-curve sales timeseries points", "columns": ["id", "period", "point_label", "sales_volume", "orders_volume"] },
+            { "name": "orders", "rowCount": %d, "description": "Customer order dispatches and status", "columns": ["id", "customer_name", "items_summary", "total_amount", "fulfillment_status", "delivery_address"] },
+            { "name": "transactions", "rowCount": %d, "description": "Real-time payment logs and gateway transactions", "columns": ["id", "customer_name", "purchased_items", "amount", "payment_method", "payment_status"] },
+            { "name": "market_highlights", "rowCount": %d, "description": "Trending, newly listed, and declining market highlights", "columns": ["id", "section_type", "product_name", "change_value", "badge_label"] },
+            { "name": "low_stock_alerts", "rowCount": %d, "description": "Buffer stock shortages and critical unit alerts", "columns": ["id", "product_name", "remaining_units", "threshold", "alert_level"] },
+            { "name": "product_sizes", "rowCount": %d, "description": "Product size variant inventory breakdown", "columns": ["id", "product_id", "size_name", "stock", "sold"] },
+            { "name": "product_sales_history", "rowCount": %d, "description": "Date-wise sales audit logs and transactions", "columns": ["id", "product_id", "sale_date", "size_name", "quantity", "total_amount"] },
+            { "name": "product_stock_additions", "rowCount": %d, "description": "Inward replenishment and restock register", "columns": ["id", "product_id", "addition_date", "quantity", "supplier"] },
+            { "name": "system_settings", "rowCount": 6, "description": "Platform rules, thresholds, and admin configurations", "columns": ["id", "setting_key", "setting_value", "description"] }
+        ]
+        """, prodCount, prodCount > 0 ? 1 : 0, catCount, ordCount, txnCount, mhCount, lsCount, psCount, pshCount, psaCount);
     }
 }
