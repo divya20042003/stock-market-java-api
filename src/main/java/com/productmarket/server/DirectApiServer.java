@@ -808,6 +808,35 @@ public class DirectApiServer {
             sendJsonResponse(exchange, 200, "{\"valid\":true,\"username\":\"" + user.replace("\"", "\\\"") + "\"}");
         });
 
+        registerProtected(server, "/api/auth/change-password", exchange -> {
+            if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                sendJsonResponse(exchange, 405, "{\"error\":\"Method not allowed\"}");
+                return;
+            }
+            String user = AdminAuth.verifyAuthorizationHeader(exchange.getRequestHeaders().getFirst("Authorization"));
+            String body;
+            try (InputStream is = exchange.getRequestBody()) {
+                body = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            String currentPassword = "";
+            String newPassword = "";
+            try {
+                JsonNode node = JSON_MAPPER.readTree(body);
+                if (node != null) {
+                    if (node.has("currentPassword")) currentPassword = node.get("currentPassword").asText("");
+                    if (node.has("newPassword")) newPassword = node.get("newPassword").asText("");
+                }
+            } catch (Exception ignored) {}
+
+            String error = AdminAuth.changePassword(user, currentPassword, newPassword);
+            if (error != null) {
+                String safeErr = error.replace("\"", "\\\"");
+                sendJsonResponse(exchange, 400, "{\"error\":\"" + safeErr + "\"}");
+                return;
+            }
+            sendJsonResponse(exchange, 200, "{\"message\":\"Admin password updated successfully.\"}");
+        });
+
         // 17. Health Check Endpoint (for cloud hosting platforms like Render / Railway)
         server.createContext("/health", exchange -> {
             sendJsonResponse(exchange, 200, "{\"status\":\"ok\"}");
