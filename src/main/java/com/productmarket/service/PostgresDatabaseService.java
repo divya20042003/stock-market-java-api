@@ -3223,4 +3223,47 @@ public class PostgresDatabaseService {
         ]
         """, prodCount, prodCount > 0 ? 1 : 0, catCount, ordCount, txnCount, mhCount, lsCount, psCount, pshCount, psaCount);
     }
+
+    public static String getSystemSetting(String key) {
+        if (key == null || key.isBlank()) return null;
+        String sql = "SELECT setting_value FROM system_settings WHERE setting_key = ?";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("setting_value");
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Postgres getSystemSetting error: " + e.getMessage());
+        }
+        return null;
+    }
+
+    public static void upsertSystemSetting(String key, String value, String description) throws SQLException {
+        String ensureTable = """
+            CREATE TABLE IF NOT EXISTS system_settings (
+                id SERIAL PRIMARY KEY,
+                setting_key VARCHAR(100) UNIQUE NOT NULL,
+                setting_value TEXT NOT NULL,
+                description VARCHAR(255)
+            )
+        """;
+        String upsertSql = """
+            INSERT INTO system_settings (setting_key, setting_value, description)
+            VALUES (?, ?, ?)
+            ON CONFLICT (setting_key) DO UPDATE
+            SET setting_value = EXCLUDED.setting_value,
+                description = EXCLUDED.description
+        """;
+        try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate(ensureTable);
+            try (PreparedStatement ps = conn.prepareStatement(upsertSql)) {
+                ps.setString(1, key);
+                ps.setString(2, value);
+                ps.setString(3, description);
+                ps.executeUpdate();
+            }
+        }
+    }
 }
