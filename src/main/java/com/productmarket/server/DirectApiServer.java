@@ -539,26 +539,35 @@ public class DirectApiServer {
                         return;
                     }
 
-                    String prodId = extractJsonString(body, "productId", "");
-                    if (prodId.isEmpty()) prodId = extractJsonString(body, "id", "");
-                    String custName = extractJsonString(body, "customerName", "Customer");
-                    if (custName.isEmpty()) custName = extractJsonString(body, "customer", "Customer");
-                    int qty = extractJsonInt(body, "quantity", 1);
-                    String size = extractJsonString(body, "size", "");
-                    if ((size.isEmpty() || !size.contains(":")) && body.contains("\"sizes\"")) {
-                        try {
-                            int sIdx = body.indexOf("\"sizes\"");
-                            int arrStart = body.indexOf("[", sIdx);
-                            int arrEnd = body.indexOf("]", arrStart);
-                            if (arrStart != -1 && arrEnd != -1) {
-                                String arrContent = body.substring(arrStart + 1, arrEnd);
-                                String[] items = arrContent.split("\\},\\s*\\{");
+                    String prodId = "";
+                    String custName = "Customer";
+                    int qty = 1;
+                    String size = "";
+                    String addr = "Chennai, TN";
+                    String status = "Processing";
+                    double paidAmount = -1.0;
+                    String billingType = "With Bill";
+                    String paymentMethod = "Cash";
+                    String paymentNote = "";
+                    double unitPrice = -1.0;
+                    double gstRate = 0.0;
+                    double totalAmount = -1.0;
+
+                    try {
+                        JsonNode root = JSON_MAPPER.readTree(body);
+                        if (root != null && root.isObject()) {
+                            prodId = root.path("productId").asText("");
+                            if (prodId.isEmpty()) prodId = root.path("id").asText("");
+                            custName = root.path("customerName").asText("");
+                            if (custName.isEmpty()) custName = root.path("customer").asText("Customer");
+                            qty = root.has("quantity") ? root.path("quantity").asInt(1) : 1;
+                            size = root.path("size").asText("");
+                            if ((size.isEmpty() || !size.contains(":")) && root.has("sizes") && root.get("sizes").isArray()) {
                                 StringBuilder sb = new StringBuilder();
                                 int parsedTotalQty = 0;
-                                for (String itm : items) {
-                                    String clean = itm.replace("{", "").replace("}", "");
-                                    String sName = extractJsonString(clean, "size", "");
-                                    int sQty = extractJsonInt(clean, "quantity", 0);
+                                for (JsonNode sNode : root.get("sizes")) {
+                                    String sName = sNode.path("size").asText("").trim();
+                                    int sQty = sNode.path("quantity").asInt(0);
                                     if (!sName.isEmpty() && sQty > 0) {
                                         if (sb.length() > 0) sb.append(", ");
                                         sb.append(sName).append(": ").append(sQty);
@@ -567,37 +576,71 @@ public class DirectApiServer {
                                 }
                                 if (sb.length() > 0) {
                                     size = sb.toString();
-                                    if (parsedTotalQty > 0) {
-                                        qty = parsedTotalQty;
-                                    }
+                                    if (parsedTotalQty > 0) qty = parsedTotalQty;
                                 }
                             }
-                        } catch (Exception ignored) {}
+                            addr = root.path("address").asText("Chennai, TN");
+                            if (addr.isEmpty()) addr = "Chennai, TN";
+                            status = root.path("status").asText("Processing");
+                            if (status.isEmpty()) status = "Processing";
+                            if (root.has("paidAmount") && !root.get("paidAmount").isNull()) {
+                                paidAmount = root.get("paidAmount").asDouble(-1.0);
+                            } else if (root.has("paid") && !root.get("paid").isNull()) {
+                                paidAmount = root.get("paid").asDouble(-1.0);
+                            }
+                            billingType = root.path("billingType").asText("");
+                            if (billingType.isEmpty()) billingType = root.path("billType").asText("With Bill");
+                            if (billingType.isEmpty()) billingType = "With Bill";
+                            paymentMethod = root.path("paymentMethod").asText("");
+                            if (paymentMethod.isEmpty()) paymentMethod = root.path("method").asText("Cash");
+                            if (paymentMethod.isEmpty()) paymentMethod = "Cash";
+                            paymentNote = root.path("paymentNote").asText("");
+                            if (paymentNote.isEmpty()) paymentNote = root.path("note").asText("");
+                            if (root.has("unitPrice") && !root.get("unitPrice").isNull()) {
+                                unitPrice = root.get("unitPrice").asDouble(-1.0);
+                            } else if (root.has("price") && !root.get("price").isNull()) {
+                                unitPrice = root.get("price").asDouble(-1.0);
+                            }
+                            if (root.has("gstRate") && !root.get("gstRate").isNull()) {
+                                gstRate = root.get("gstRate").asDouble(0.0);
+                            } else if (root.has("gstPercent") && !root.get("gstPercent").isNull()) {
+                                gstRate = root.get("gstPercent").asDouble(0.0);
+                            }
+                            if (root.has("totalAmount") && !root.get("totalAmount").isNull()) {
+                                totalAmount = root.get("totalAmount").asDouble(-1.0);
+                            } else if (root.has("total") && !root.get("total").isNull()) {
+                                totalAmount = root.get("total").asDouble(-1.0);
+                            } else if (root.has("subtotal") && !root.get("subtotal").isNull()) {
+                                totalAmount = root.get("subtotal").asDouble(-1.0);
+                            }
+                        }
+                    } catch (Exception jsonEx) {
+                        prodId = extractJsonString(body, "productId", "");
+                        if (prodId.isEmpty()) prodId = extractJsonString(body, "id", "");
+                        custName = extractJsonString(body, "customerName", "Customer");
+                        qty = extractJsonInt(body, "quantity", 1);
+                        size = extractJsonString(body, "size", "");
+                        addr = extractJsonString(body, "address", "Chennai, TN");
+                        status = extractJsonString(body, "status", "Processing");
+                        paidAmount = extractJsonDouble(body, "paidAmount", -1.0);
+                        billingType = extractJsonString(body, "billingType", "With Bill");
+                        paymentMethod = extractJsonString(body, "paymentMethod", "Cash");
+                        paymentNote = extractJsonString(body, "paymentNote", "");
+                        unitPrice = extractJsonDouble(body, "unitPrice", -1.0);
+                        gstRate = extractJsonDouble(body, "gstRate", 0.0);
+                        totalAmount = extractJsonDouble(body, "totalAmount", -1.0);
                     }
-                    String addr = extractJsonString(body, "address", "Chennai, TN");
-                    String status = extractJsonString(body, "status", "Processing");
-                    double paidAmount = extractJsonDouble(body, "paidAmount", -1.0);
-                    if (paidAmount < 0) paidAmount = extractJsonDouble(body, "paid", -1.0);
-                    String billingType = extractJsonString(body, "billingType", "With Bill");
-                    if (billingType.isEmpty()) billingType = extractJsonString(body, "billType", "With Bill");
-                    String paymentMethod = extractJsonString(body, "paymentMethod", "Cash");
-                    if (paymentMethod.isEmpty()) paymentMethod = extractJsonString(body, "method", "Cash");
-                    String paymentNote = extractJsonString(body, "paymentNote", "");
-                    if (paymentNote.isEmpty()) paymentNote = extractJsonString(body, "note", "");
-
-                    double unitPrice = extractJsonDouble(body, "unitPrice", -1.0);
-                    if (unitPrice <= 0) unitPrice = extractJsonDouble(body, "price", -1.0);
-                    double gstRate = extractJsonDouble(body, "gstRate", 0.0);
-                    if (gstRate <= 0) gstRate = extractJsonDouble(body, "gstPercent", 0.0);
-                    double totalAmount = extractJsonDouble(body, "totalAmount", -1.0);
-                    if (totalAmount <= 0) totalAmount = extractJsonDouble(body, "total", -1.0);
-                    if (totalAmount <= 0) totalAmount = extractJsonDouble(body, "subtotal", -1.0);
 
                     boolean ok = PostgresDatabaseService.createCustomerOrder(prodId, custName, qty, size, addr, status, paidAmount, billingType, paymentMethod, paymentNote, unitPrice, gstRate, totalAmount);
                     if (ok) {
                         sendJsonResponse(exchange, 201, "{\"status\": \"success\", \"message\": \"Order created successfully\"}");
                     } else {
-                        sendJsonResponse(exchange, 400, "{\"status\": \"error\", \"message\": \"Failed to create order or insufficient stock\"}");
+                        String errMsg = PostgresDatabaseService.getLastError();
+                        if (errMsg == null || errMsg.isBlank()) {
+                            errMsg = "Failed to create order or insufficient stock";
+                        }
+                        String errJson = JSON_MAPPER.writeValueAsString(Map.of("status", "error", "message", errMsg));
+                        sendJsonResponse(exchange, 400, errJson);
                     }
                     return;
                 } catch (Exception e) {
