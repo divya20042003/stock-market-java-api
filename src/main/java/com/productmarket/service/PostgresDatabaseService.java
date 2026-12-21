@@ -3,11 +3,35 @@ package com.productmarket.service;
 import java.net.URI;
 import java.sql.*;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Direct PostgreSQL Database Service querying product_market_db.
  */
 public class PostgresDatabaseService {
+    private static final ThreadLocal<String> LAST_ERROR = new ThreadLocal<>();
+
+    public static String getLastError() {
+        String err = LAST_ERROR.get();
+        LAST_ERROR.remove();
+        return err;
+    }
+
+    private static String generateUniqueOrderId(Connection conn) throws SQLException {
+        String checkSql = "SELECT 1 FROM orders WHERE id = ?";
+        for (int attempt = 0; attempt < 25; attempt++) {
+            String candidate = "ORD-" + (1000 + ThreadLocalRandom.current().nextInt(9000));
+            try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+                ps.setString(1, candidate);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        return "ORD-" + System.currentTimeMillis();
+    }
     private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/product_market_db";
     private static final String DEFAULT_USER = "postgres";
     private static final String DEFAULT_PASS = "postgres";
@@ -268,7 +292,10 @@ public class PostgresDatabaseService {
             stmt.executeUpdate("ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status VARCHAR(50) DEFAULT 'Unpaid'");
             stmt.executeUpdate("ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_id VARCHAR(50)");
             stmt.executeUpdate("ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_date DATE DEFAULT CURRENT_DATE");
-            stmt.executeUpdate("ALTER TABLE orders ADD COLUMN IF NOT EXISTS billing_type VARCHAR(50) DEFAULT 'With Bill'");
+            stmt.executeUpdate("ALTER TABLE orders ADD COLUMN IF NOT EXISTS billing_type TEXT DEFAULT 'With Bill'");
+            stmt.executeUpdate("ALTER TABLE orders ALTER COLUMN billing_type TYPE TEXT");
+            stmt.executeUpdate("ALTER TABLE orders ALTER COLUMN delivery_address TYPE TEXT");
+            stmt.executeUpdate("ALTER TABLE orders ALTER COLUMN customer_name TYPE TEXT");
             stmt.executeUpdate("ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50) DEFAULT 'Cash'");
             stmt.executeUpdate("ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_note TEXT DEFAULT ''");
             stmt.executeUpdate("UPDATE orders SET paid_amount = total_amount WHERE paid_amount IS NULL");
@@ -297,6 +324,8 @@ public class PostgresDatabaseService {
             """);
             stmt.executeUpdate("CREATE INDEX IF NOT EXISTS idx_order_payments_oid ON order_payments(order_id)");
             stmt.executeUpdate("CREATE INDEX IF NOT EXISTS idx_order_payments_date ON order_payments(payment_date)");
+            stmt.executeUpdate("ALTER TABLE order_payments ALTER COLUMN note TYPE TEXT");
+            stmt.executeUpdate("ALTER TABLE order_payments ALTER COLUMN customer_name TYPE TEXT");
 
             // Seed initial payment into order_payments if an order has paid_amount > 0 and no record in order_payments yet
             stmt.executeUpdate("""
@@ -1615,8 +1644,12 @@ public class PostgresDatabaseService {
     }
 
     public static boolean recordSale(String productId, int quantity, String sizeName, String saleDateStr, String customerName, String deliveryAddress, String fulfillmentStatus, double paidAmount, String billingType, String paymentMethod, String paymentNote, double customUnitPrice, double customGstRate, double customTotalAmount) {
+        LAST_ERROR.remove();
         initSchema();
-        if (productId == null || productId.trim().isEmpty()) return false;
+        if (productId == null || productId.trim().isEmpty()) {
+            LAST_ERROR.set("Product ID is required.");
+            return false;
+        }
         String pId = productId.trim();
 
         Map<String, Integer> multiSizes = parseSizeQuantities(sizeName);
@@ -1629,7 +1662,10 @@ public class PostgresDatabaseService {
                 quantity = calcQty;
             }
         }
-        if (quantity <= 0) return false;
+        if (quantity <= 0) {
+            LAST_ERROR.set("Order quantity must be greater than zero.");
+            return false;
+        }
 
         java.time.LocalDate now = java.time.LocalDate.now();
         java.time.LocalDate chosenDate = now;
@@ -1668,6 +1704,7 @@ public class PostgresDatabaseService {
                         double pm = rs.getDouble("profit_margin");
                         if (!rs.wasNull() && pm > 0) prodProfitMargin = pm;
                     } else {
+                        LAST_ERROR.set("Product not found with ID: " + pId);
                         System.err.println("recordSale: Product not found with id: " + pId);
                         conn.rollback();
                         return false;
@@ -1689,6 +1726,7 @@ public class PostgresDatabaseService {
                             }
                         }
                         if (szStock < q) {
+                            LAST_ERROR.set("Insufficient stock for size " + sz + " (available: " + szStock + ", requested: " + q + ").");
                             System.err.println("recordSale: Insufficient stock for size " + sz + ". current=" + szStock + ", requested=" + q);
                             conn.rollback();
                             return false;
@@ -1704,6 +1742,7 @@ public class PostgresDatabaseService {
                         }
                     }
                     if (szStock > 0 && szStock < quantity) {
+                        LAST_ERROR.set("Insufficient stock for size " + sizeName + " (available: " + szStock + ", requested: " + quantity + ").");
                         System.err.println("recordSale: Insufficient stock for size " + sizeName + ". current=" + szStock + ", requested=" + quantity);
                         conn.rollback();
                         return false;
@@ -1711,6 +1750,7 @@ public class PostgresDatabaseService {
                 }
 
                 if (currentStock < quantity) {
+                    LAST_ERROR.set("Insufficient total stock (available: " + currentStock + ", requested: " + quantity + ").");
                     System.err.println("recordSale: Insufficient stock. current=" + currentStock + ", requested=" + quantity);
                     conn.rollback();
                     return false; // Insufficient stock
@@ -1746,7 +1786,7 @@ public class PostgresDatabaseService {
                     pstmt.executeUpdate();
                 }
 
-                String orderId = "ORD-" + (1000 + (int)(System.currentTimeMillis() % 9000));
+                String orderId = generateUniqueOrderId(conn);
 
                 // 3 & 4. Deduct size stocks and insert sales history
                 if (!multiSizes.isEmpty()) {
@@ -1923,12 +1963,14 @@ public class PostgresDatabaseService {
                 return true;
             } catch (Exception e) {
                 conn.rollback();
+                LAST_ERROR.set("Database error while creating order: " + e.getMessage());
                 System.err.println("Postgres recordSale error: " + e.getMessage());
                 return false;
             } finally {
                 conn.setAutoCommit(true);
             }
         } catch (Exception e) {
+            LAST_ERROR.set("Database connection error: " + e.getMessage());
             System.err.println("Postgres connection error in recordSale: " + e.getMessage());
             return false;
         }
